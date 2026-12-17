@@ -1,6 +1,12 @@
-require '../schoolgirl_uniform/app/carriers/carrier'
-require '../schoolgirl_uniform/app/forms/uniformable'
-require '../schoolgirl_uniform/app/controllers/base_controller'
-require 'schoolgirl_uniform/engine'
+# frozen_string_literal: true
 
-module SchoolgirlUniform; end
+require "schoolgirl_uniform/version"
+require "schoolgirl_uniform/engine"
+
+# Classes under app/ (Wizard, BaseController, Uniformable, Carrier) are
+# autoloaded by the host application through the engine.
+module SchoolgirlUniform
+  def self.deprecator
+    @deprecator ||= ActiveSupport::Deprecation.new("3.0", "SchoolgirlUniform")
+  end
+end

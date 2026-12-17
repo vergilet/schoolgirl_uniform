@@ -1,17 +1,10 @@
-class <%= class_name.camelcase %>Controller < SchoolgirlUniform::BaseController
-
-  def initialize_form
-    @form = <%= class_name.camelcase %>Form.new(session[session_key] || {})
-  end
+class <%= class_name %>Controller < ApplicationController
+  include SchoolgirlUniform::Wizard
 
   def finish
-    @record = User.find_by(id: params[:identifier])
-  end
-
-  def paths
-    {
-      current: current_<%= class_name.underscore %>_path(step: @form.current_step),
-      previous: previous_<%= class_name.underscore %>_path
-    }
+    # finished_identifier is the identifier set in <%= class_name %>Form#save!.
+    # It is read from the session, so users only see their own result.
+    @record = User.find_by(id: finished_identifier)
+    redirect_to action: :show unless @record
   end
 end

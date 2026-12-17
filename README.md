@@ -122,17 +122,15 @@ To achieve working multistep form you need to configure FVC:
 #### 4. Inside `save!` method build your records, set them with form attributes and save.
   
   ```ruby
-
-  attr_reader :identifier
-
   def save!
-    user.save!(validate: false)
-    personal_detail.save!(validate: false)
-    contact_info.save!(validate: false)
+    user.save!
+    personal_detail.save!
+    contact_info.save!
 
     @identifier = user.id
   end
   ```
+`save!` runs in a transaction, and every step is validated again before it is called. If a record raises `ActiveRecord::RecordInvalid`, or you add errors to the form inside `save!`, everything is rolled back and the errors are shown on the form. Other exceptions are raised as usual.
 :blue_book: Check more [complex examples and how to read them on the controller](https://github.com/vergilet/schoolgirl_uniform/wiki/5.-Returning-Complex-Results). 
 
 <br>
@@ -172,13 +170,61 @@ Just make sure that steps are **__partials_** and match corresponded names insid
 ### :school_satchel: Controller
     e.g. CatgirlsSurveyController - app/controllers/catgirls_survey_controller.rb
 
-Fetch resource(s) from DB using `identifier`, which you set in `.save!`
+Any controller can be a wizard: inherit from your `ApplicationController` (so your login checks, layout and error handling apply) and include the concern.
 ```ruby
+class CatgirlsSurveyController < ApplicationController
+  include SchoolgirlUniform::Wizard
+
   def finish
-    @record = User.find_by(id: params[:identifier])
+    @record = User.find_by(id: finished_identifier)
+    redirect_to action: :show unless @record
   end
+end
 ```
+`finished_identifier` is the `identifier` you set in `.save!`. It is read from the session, so users only see their own result.
+
+The generator adds these routes:
+```ruby
+resource :catgirls_survey, controller: 'catgirls_survey', only: :show do
+  get :finish
+  match ':step', action: :current, via: [:get, :post], as: :step, format: false
+end
+```
+Each step has its own URL (`/catgirls_survey/second`). A step opens only once every step before it is valid; `/catgirls_survey` resumes at the furthest step the user may open. Answers stay in the session until the last step is saved.
+
+Views can use `wizard_step_path(step)`, `wizard_previous_step_path` (nil on the first step) and `wizard_param_key`.
+
+The form class is inferred from the controller name (`CatgirlsSurveyController` → `CatgirlsSurveyForm`). Override the private `wizard_form_class` method to use another one.
 :blue_book: Check more [complex examples and how to read them on the controller](https://github.com/vergilet/schoolgirl_uniform/wiki/5.-Returning-Complex-Results). 
+
+<br>
+
+## Upgrading from 1.x
+
+Controllers that inherit from `SchoolgirlUniform::BaseController` keep working with their old routes and views. To move to the new setup:
+
+1. Change the controller to `class CatgirlsSurveyController < ApplicationController` with `include SchoolgirlUniform::Wizard`, and delete its `initialize_form` and `paths` methods (they are no longer called; Rails logs a deprecation warning while they exist).
+2. Replace its routes with the ones above.
+3. In `show.html.erb`, use `wizard_step_path(@form.current_step)` and `wizard_previous_step_path` instead of `form_carrier`, use `wizard_param_key` for the form name, and remove the hidden `step` field. Remove the `body { ... }` styles, since the page now renders inside your layout.
+4. In `finish`, load the record with `finished_identifier` instead of `params[:identifier]`.
+
+`BaseController`, `form_carrier`, the `previous` route and `params[:identifier]` will be removed in 3.0.
+
+<br>
+
+## Requirements
+
+Ruby 3.1+ and Rails 7.1+ (Active Record is needed to save the form).
+
+<br>
+
+## Development
+
+```bash
+bundle install
+bundle exec rspec
+```
+Run against another Rails version with `RAILS_VERSION=7.2 bundle update && RAILS_VERSION=7.2 bundle exec rspec`.
 
 <br>
 

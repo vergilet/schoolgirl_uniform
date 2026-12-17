@@ -1,14 +1,4 @@
-<style>
-    body {
-        font-family: Arial, sans-serif;
-        background-color: #f4f4f4;
-        display: flex;
-        justify-content: center;
-        align-items: flex-start;
-        min-height: 100vh;
-        margin: 0;
-        padding: 20px 0;
-    }
+<style nonce="<%= content_security_policy_nonce %>">
 
     .form-container {
         background-color: #fff;
@@ -17,8 +7,8 @@
         box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
         width: 100%;
         max-width: 600px;
-        margin-top: 20px;
-        margin-bottom: 20px;
+        margin: 20px auto;
+        box-sizing: border-box;
     }
 
     /* Step Wizard Styling */
@@ -176,18 +166,16 @@
 
   <%= render 'wizard', form: @form %>
 
-  <%= form_for @form, as: "#{controller_name}_form".to_sym, url: form_carrier.current_step_path, html: { id: "#{controller_name}_form", class: 'multistep-form' } do |f| %>
-    <%= f.hidden_field :step, value: @form.current_step %>
-
+  <%= form_for @form, as: wizard_param_key, url: wizard_step_path(@form.current_step), html: { id: wizard_param_key, class: 'multistep-form' } do |f| %>
     <%= render "form_errors", form: @form %>
 
     <div class="form-step-content">
-      <%= render "#{ controller_name }/steps/#{@form.current_step.underscore}", form: f %>
+      <%= render "#{controller_path}/steps/#{@form.current_step.underscore}", form: f %>
     </div>
 
     <div class="form-navigation">
-      <% if !@form.first_step? %>
-        <%= link_to 'Back', form_carrier.previous_step_path %>
+      <% if (previous_path = wizard_previous_step_path) %>
+        <%= link_to 'Back', previous_path %>
       <% else %>
         <span>&nbsp;</span>
       <% end %>

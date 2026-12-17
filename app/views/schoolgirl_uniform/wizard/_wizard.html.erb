@@ -1,7 +1,7 @@
 <div class="schoolgirl-uniform-step-wizard">
   <% form.steps.each_with_index do |step, index| %>
     <div class="milestone <%= 'active' if form.current_step_index >= index %>">
-      <span><%= form.steps_details[step.to_sym] || step %></span>
+      <span><%= form.step_title(step) %></span>
     </div>
   <% end %>
 </div>

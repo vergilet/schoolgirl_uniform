@@ -8,3 +8,7 @@
 /spec/reports/
 /tmp/
 .idea/
+*.gem
+/spec/dummy/tmp/
+/spec/dummy/log/
+.rspec_status

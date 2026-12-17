@@ -1,14 +1,14 @@
-# encoding: utf-8
-# rails generate schoolgirl_uniform:install MyForm
+# frozen_string_literal: true
 
+require "rails/generators/named_base"
+
+# rails generate schoolgirl_uniform:install CatgirlsSurvey
 module SchoolgirlUniform
   module Generators
     class InstallGenerator < Rails::Generators::NamedBase
-      source_root File.expand_path('../templates', __FILE__)
+      source_root File.expand_path("templates", __dir__)
 
-      argument :controller_name, type: :string, default: "form"
-
-      def create_initializer_file
+      def create_files
         copy_file "wizard.html.erb", "app/views/#{file_name}/_wizard.html.erb"
         copy_file "form_errors.html.erb", "app/views/#{file_name}/_form_errors.html.erb"
         copy_file "show.html.erb", "app/views/#{file_name}/show.html.erb"
@@ -21,15 +21,12 @@ module SchoolgirlUniform
       end
 
       def setup_routes
-        route <<-FILE
-resource :#{file_name}, controller: '#{file_name}', only: :show do
-    collection do
-      match :current, via: [:get, :post]
-      get  :previous
-      get  :finish
-    end
-end
-        FILE
+        route <<~ROUTE
+          resource :#{file_name}, controller: '#{file_name}', only: :show do
+            get :finish
+            match ':step', action: :current, via: [:get, :post], as: :step, format: false
+          end
+        ROUTE
       end
     end
   end

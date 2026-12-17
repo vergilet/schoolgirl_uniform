@@ -27,8 +27,6 @@ class <%= class_name %>Form
     }
   end
 
-  attr_reader :identifier
-
   with_options if: :first? do |step|
     step.validates :username, presence: true, length: 3..10
     step.validate :custom_username_validation
@@ -49,6 +47,8 @@ class <%= class_name %>Form
   end
 
   def custom_username_validation
+    return if username.blank?
+
     errors.add(:username, "#{username} is already taken, enter uniq username") if User.where(username: username).exists?
     errors.add(:username, 'cannot contain "@"') if username.include?('@')
     errors.add(:username, 'cannot contain "#"') if username.include?('#')
@@ -56,31 +56,33 @@ class <%= class_name %>Form
   end
 
   def custom_date_of_birth_validation
-    begin
-      date = Date.parse(date_of_birth.to_s)
-      if date > Date.today - 18.years
-        errors.add(:date_of_birth, 'You need to be 18 year old or older to participate in this survey.')
-      end
-    rescue => e
-      errors.add(:date_of_birth, 'Please enter a valid date in the format: DD.MM.YYYY')
+    return if date_of_birth.blank?
+
+    if date_of_birth > Date.today - 18.years
+      errors.add(:date_of_birth, 'You need to be 18 year old or older to participate in this survey.')
     end
   end
 
   def custom_email_validation
+    return if email.blank?
+
     errors.add(:email, 'should contain "@"')      if email.exclude?('@')
     errors.add(:email, 'should not contain ".."') if email.include?('..')
   end
 
   def custom_phone_validation
+    return if phone_number.blank?
+
     errors.add(:phone_number, 'should be min 3 symbols') if phone_number.size < 3
     errors.add(:phone_number, 'should be max 14 symbols') if phone_number.size > 14
   end
 
-
+  # Runs in a transaction: a failing save! (or errors added here) rolls
+  # everything back and shows the errors on the form.
   def save!
-    user.save!(validate: false)
-    personal_detail.save!(validate: false)
-    contact_info.save!(validate: false)
+    user.save!
+    personal_detail.save!
+    contact_info.save!
     @identifier = user.id
   end
 
@@ -91,7 +93,7 @@ class <%= class_name %>Form
   end
 
   def personal_detail
-    user.build_personal_detail(
+    @personal_detail ||= user.build_personal_detail(
       date_of_birth: date_of_birth,
       gender: gender,
       favourite_color: favourite_color,
@@ -100,7 +102,7 @@ class <%= class_name %>Form
   end
 
   def contact_info
-    user.build_contact_info(
+    @contact_info ||= user.build_contact_info(
       email: email,
       phone_number: phone_number,
       country: country,

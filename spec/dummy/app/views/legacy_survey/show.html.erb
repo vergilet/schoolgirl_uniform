@@ -1,0 +1,28 @@
+<div class="form-container">
+
+  <%= render 'wizard', form: @form %>
+
+  <%= form_for @form, as: "#{controller_name}_form".to_sym, url: form_carrier.current_step_path, html: { id: "#{controller_name}_form", class: 'multistep-form' } do |f| %>
+    <%= f.hidden_field :step, value: @form.current_step %>
+
+    <%= render "form_errors", form: @form %>
+
+    <div class="form-step-content">
+      <%= render "#{ controller_name }/steps/#{@form.current_step.underscore}", form: f %>
+    </div>
+
+    <div class="form-navigation">
+      <% if !@form.first_step? %>
+        <%= link_to 'Back', form_carrier.previous_step_path %>
+      <% else %>
+        <span>&nbsp;</span>
+      <% end %>
+
+      <% if @form.last_step? %>
+        <%= f.submit 'Submit Details' %>
+      <% else %>
+        <%= f.submit 'Next Step' %>
+      <% end %>
+    </div>
+  <% end %>
+</div>
