@@ -2,13 +2,14 @@
  * Styles for schoolgirl_uniform wizards. Every rule is wrapped in :where(),
  * so it has zero specificity: any rule in your own stylesheets wins.
  * Change the variables below, override single rules, or delete this file.
+ * The default colours keep text at a WCAG AA contrast of 4.5:1 or more.
  */
 :where(.su-wizard) {
-  --su-accent: #007bff;
-  --su-accent-hover: #0056b3;
-  --su-active: #58aaca;
-  --su-passed: #4caf50;
-  --su-error: #d32f2f;
+  --su-accent: #0b5ed7;
+  --su-accent-hover: #0a4fb5;
+  --su-active: #1b6f8f;
+  --su-passed: #2e7d32;
+  --su-error: #b71c1c;
   --su-error-background: #ffebeb;
   --su-border: #dddddd;
   --su-muted: #6c757d;
@@ -27,6 +28,7 @@
 
 :where(.su-wizard) :where(.su-steps) {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin: 0 0 30px;
   padding: 0 0 15px;
@@ -94,7 +96,13 @@
   font-weight: bold;
 }
 
-:where(.su-wizard) :where(.su-field input, .su-field select) {
+:where(.su-wizard) :where(.su-field input[type="checkbox"] + label, .su-field input[type="radio"] + label) {
+  display: inline;
+  margin: 0 16px 0 6px;
+  font-weight: normal;
+}
+
+:where(.su-wizard) :where(.su-field input:not([type="checkbox"], [type="radio"], [type="hidden"]), .su-field select, .su-field textarea) {
   box-sizing: border-box;
   width: 100%;
   padding: 12px;
@@ -103,7 +111,7 @@
   font-size: 1em;
 }
 
-:where(.su-wizard) :where(.field_with_errors input, .field_with_errors select) {
+:where(.su-wizard) :where(.field_with_errors input, .field_with_errors select, .field_with_errors textarea) {
   border-color: var(--su-error);
 }
 
@@ -125,6 +133,7 @@
 }
 
 :where(.su-wizard) :where(.su-button--primary) {
+  margin-left: auto; /* stays on the right when there is no Back button */
   background: var(--su-accent);
 }
 

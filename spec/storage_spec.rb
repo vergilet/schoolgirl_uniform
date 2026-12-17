@@ -51,10 +51,17 @@ RSpec.describe SchoolgirlUniform::Storage do
           @expiries = {}
         end
 
-        def get(key) = @data[key]
-        def del(key) = @data.delete(key)
+        def get(key)
+          @data[key]
+        end
 
-        def set(key, value, ex:)
+        def del(key)
+          @data.delete(key)
+        end
+
+        def set(key, value, ex: nil)
+          raise ArgumentError, "ERR invalid expire time in 'set' command" if ex && ex <= 0
+
           @expiries[key] = ex
           @data[key] = value
         end
@@ -71,8 +78,20 @@ RSpec.describe SchoolgirlUniform::Storage do
       expect(redis.expiries).to eq("schoolgirl_uniform:k" => 7200)
     end
 
+    it "keeps answers without expiry when expires_in is nil" do
+      forever = described_class.new(redis: redis, expires_in: nil)
+      forever.write("k", "v")
+      expect(forever.read("k")).to eq("v")
+      expect(redis.expiries).to eq("schoolgirl_uniform:k" => nil)
+    end
+
     it "works with a connection pool" do
-      pool = Struct.new(:conn) { def with = yield(conn) }.new(redis)
+      pool_class = Struct.new(:conn) do
+        def with
+          yield(conn)
+        end
+      end
+      pool = pool_class.new(redis)
       pooled = described_class.new(redis: pool)
       pooled.write("k", "v")
       expect(pooled.read("k")).to eq("v")
@@ -116,7 +135,9 @@ RSpec.describe SchoolgirlUniform::Storage do
   end
 
   describe ".build" do
-    def build(type, options = {}) = described_class.build(type, options, session: {})
+    def build(type, options = {})
+      described_class.build(type, options, session: {})
+    end
 
     it "uses the session as is" do
       expect(build(:session)).to be_a(SchoolgirlUniform::Storage::Session)

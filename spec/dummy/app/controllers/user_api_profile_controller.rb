@@ -3,7 +3,9 @@
 class UserApiProfileController < ApiProfileController
   private
 
-  def current_user_id = request.headers["X-User-Id"].presence || head(:unauthorized)
+  def current_user_id
+    request.headers["X-User-Id"].presence || head(:unauthorized)
+  end
 
   def wizard_token
     "user-#{current_user_id}"

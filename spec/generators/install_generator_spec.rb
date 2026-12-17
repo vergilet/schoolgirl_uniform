@@ -15,7 +15,9 @@ RSpec.describe SchoolgirlUniform::Generators::InstallGenerator do
     end
   end
 
-  def generated(path) = File.read(File.join(@root, path))
+  def generated(path)
+    File.read(File.join(@root, path))
+  end
 
   before do
     described_class.start(["CatgirlsSurvey", "--quiet"], destination_root: @root)
@@ -38,6 +40,35 @@ RSpec.describe SchoolgirlUniform::Generators::InstallGenerator do
     expect(generated("app/forms/catgirls_survey_form.rb")).to start_with("class CatgirlsSurveyForm\n")
     expect(generated("app/controllers/catgirls_survey_controller.rb"))
       .to start_with("class CatgirlsSurveyController < ApplicationController\n  include SchoolgirlUniform::Wizard")
+  end
+
+  it "generates a form that works as declared" do
+    source = generated("app/forms/catgirls_survey_form.rb").sub("class CatgirlsSurveyForm", "class GeneratedSurveyForm")
+    Object.class_eval(source)
+    form_class = GeneratedSurveyForm
+
+    expect(form_class.steps).to eq(%w[first second third])
+    expect(form_class.step_title("second")).to eq("Personal Details")
+    expect(form_class.attributes_for_step("first")).to eq(%w[username password])
+    expect(form_class.sensitive_attribute_names).to eq(%w[password])
+
+    first = form_class.new(step: "first", username: "ann@x", password: "pw")
+    expect(first).not_to be_valid
+    expect(first.errors.full_messages).to contain_exactly(
+      "Username cannot contain @, # or ?", "Password is too short (minimum is 3 characters)"
+    )
+
+    second = form_class.new(step: "second", date_of_birth: 10.years.ago.to_date)
+    expect(second).not_to be_valid
+    expect(second.errors.full_messages).to eq(["Date of birth must show you are 18 or older"])
+    expect(form_class.new(step: "second", date_of_birth: 30.years.ago.to_date)).to be_valid
+
+    third = form_class.new(step: "third", email: "not-an-email", phone_number: "12")
+    expect(third).not_to be_valid
+    expect(third.errors.attribute_names).to contain_exactly(:email, :phone_number)
+    expect(form_class.new(step: "third", email: "ann@example.com", phone_number: "+4712345678")).to be_valid
+  ensure
+    Object.send(:remove_const, :GeneratedSurveyForm) if defined?(GeneratedSurveyForm)
   end
 
   it "generates a finish page that renders" do
@@ -84,6 +115,9 @@ RSpec.describe "schoolgirl_uniform:database_storage generator" do
       expect { RubyVM::InstructionSequence.compile(source) }.not_to raise_error
       expect(source).to include("ActiveRecord::Migration[#{ActiveRecord::Migration.current_version}]",
                                 "create_table :schoolgirl_uniform_drafts")
+
+      expect { SchoolgirlUniform::Generators::DatabaseStorageGenerator.start([], destination_root: Dir.mktmpdir) }
+        .to output(/bin\/rails schoolgirl_uniform:purge_drafts/).to_stdout
     end
   end
 end
@@ -98,7 +132,9 @@ RSpec.describe "schoolgirl_uniform:install --api" do
     end
   end
 
-  def generated(path) = File.read(File.join(@root, path))
+  def generated(path)
+    File.read(File.join(@root, path))
+  end
 
   def generate(*args)
     SchoolgirlUniform::Generators::InstallGenerator.start(["Signup", "--quiet", *args], destination_root: @root)
@@ -127,6 +163,12 @@ RSpec.describe "schoolgirl_uniform:install --api" do
     SchoolgirlUniform::Generators::InstallGenerator.start(["Order", "--quiet", "--api"], destination_root: @root)
     expect(Dir[File.join(@root, "db/migrate/*_create_schoolgirl_uniform_drafts.rb")].size).to eq(1)
     expect(generated("config/routes.rb").scan("namespace :api do").size).to eq(1)
+  end
+
+  it "refuses namespaced names instead of generating files Rails can't load" do
+    expect { SchoolgirlUniform::Generators::InstallGenerator.new(["Admin::Survey"], {}, destination_root: @root).invoke_all }
+      .to raise_error(Thor::Error, /plain name/)
+    expect(Dir[File.join(@root, "app/**/*")]).to be_empty
   end
 
   it "uses Rails' own --api option, which API-only apps turn on by default" do

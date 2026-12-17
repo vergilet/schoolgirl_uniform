@@ -9,7 +9,9 @@ RSpec.describe SchoolgirlUniform::Uniformable do
     let(:titled) do
       Class.new do
         include SchoolgirlUniform::Uniformable
-        def self.name = "TitledForm"
+        def self.name
+          "TitledForm"
+        end
 
         step :credentials, title: "Credentials", description: "How you sign in"
         step :contact_info
@@ -74,10 +76,14 @@ RSpec.describe SchoolgirlUniform::Uniformable do
       expect do
         Class.new do
           include SchoolgirlUniform::Uniformable
-          def self.name = "OldForm"
+          def self.name
+            "OldForm"
+          end
           steps %w[first]
 
-          def self.steps_details = { first: "Credentials" }
+          def self.steps_details
+            { first: "Credentials" }
+          end
         end
       end.to raise_error(NotImplementedError, /OldForm\.steps_details was removed.*schoolgirl_uniform\.steps\.old_form/m)
     end
@@ -96,7 +102,16 @@ RSpec.describe SchoolgirlUniform::Uniformable do
     end
   end
 
-  describe "navigation" do
+  it "warns that next_step and previous_step will be removed" do
+    expect { form.next_step }.to raise_error(ActiveSupport::DeprecationException, /next_step is deprecated/)
+    expect { form.previous_step }.to raise_error(ActiveSupport::DeprecationException, /previous_step is deprecated/)
+  end
+
+  describe "navigation (deprecated)" do
+    around do |example|
+      SchoolgirlUniform.deprecator.silence { example.run }
+    end
+
     it "advances only when the current step is valid" do
       form.next_step
       expect(form.current_step).to eq("first")
@@ -117,6 +132,28 @@ RSpec.describe SchoolgirlUniform::Uniformable do
       form = SurveyForm.new(step: "contact_info", email: "a@b.c")
       form.next_step
       expect(form).to be_last_step
+    end
+  end
+
+  describe "#furthest_step and #all_steps_valid? leave the form as it is" do
+    it "keeps the form's step and errors when finding the furthest step" do
+      form = SurveyForm.new(name: "Ann", step: "contact_info")
+      form.errors.add(:email, :taken)
+
+      expect(form.furthest_step).to eq("second")
+      expect(form.step).to eq("contact_info")
+      expect(form.errors.details).to eq(email: [{ error: :taken }])
+    end
+
+    it "only moves the form when a step is invalid" do
+      valid = SurveyForm.new(name: "Ann", age: 30, email: "a@b.c", step: "second")
+      expect(valid.all_steps_valid?).to be(true)
+      expect(valid.step).to eq("second")
+
+      invalid = SurveyForm.new(name: "Ann", step: "contact_info")
+      expect(invalid.all_steps_valid?).to be(false)
+      expect(invalid.step).to eq("second")
+      expect(invalid.errors.attribute_names).to eq([:age])
     end
   end
 

@@ -75,8 +75,8 @@ A wizard has three parts:
       attribute :password, :string
       sensitive :password
 
-      validates :username, presence: true, length: 3..10
-      validate :custom_username_validation
+      validates :username, presence: true, length: 3..10, format: { without: /[@#?]/ }
+      validates :password, length: { minimum: 3 }
     end
 
     step :second, title: 'Personal Details', description: 'About you' do
@@ -84,6 +84,7 @@ A wizard has three parts:
       attribute :gender,        :string
 
       validates :date_of_birth, presence: true
+      validate :must_be_adult
     end
 
     step :third, title: 'Contact Information' do
@@ -92,9 +93,17 @@ A wizard has three parts:
 
       validates :email, presence: true
     end
+
+    private
+
+    def must_be_adult
+      return if date_of_birth.blank? || date_of_birth <= 18.years.ago.to_date
+
+      errors.add(:date_of_birth, 'must show you are 18 or older')
+    end
   end
   ```
-Steps are shown in the order they are declared. A step's validations only run on that step, and only the step's own fields are accepted when it is submitted.
+Steps are shown in the order they are declared. A step's validations (`validates`, `validate`, `with_options` and every other validation macro) only run on that step, and only the step's own fields are accepted when it is submitted. Methods belong to the whole form, not to a step, so define them as usual, under `private`.
 
 Mark passwords and similar fields `sensitive`. When such a field is submitted blank, its stored value is kept, so users who go back a step don't have to retype it, and it is left out of JSON responses. In views, render it with `password_field`, which is always empty.
 
@@ -125,14 +134,16 @@ Titles and descriptions can also be translated: see [Translations](#translations
 
   ```ruby
   def save!
-    user.save!
-    personal_detail.save!
-    contact_info.save!
+    user = User.create!(username: username, password: password)
+    user.create_personal_detail!(date_of_birth: date_of_birth, gender: gender)
+    user.create_contact_info!(email: email, phone_number: phone_number)
 
     @identifier = user.id
   end
   ```
-`save!` runs in a transaction, and every step is validated again before it is called. If a record raises `ActiveRecord::RecordInvalid`, or you add errors to the form inside `save!`, everything is rolled back and the errors are shown on the form. Other exceptions are raised as usual.
+`save!` is called once every step is valid (each is checked again first), inside a transaction. Read the answers through the form's attributes, and set `@identifier` to what the finish page needs.
+
+If a record fails, e.g. `create_contact_info!` raises `ActiveRecord::RecordInvalid` because the email is taken, or you add errors to the form inside `save!`, everything is rolled back. The user is taken to the step with that field (here the contact step), with the error shown. API clients get the same step in a `422`. Other exceptions are raised as usual, so bugs reach your error tracker.
 
 :blue_book: More [complex results, and how to read them in the controller](https://github.com/vergilet/schoolgirl_uniform/wiki/5.-Returning-Complex-Results)
 
@@ -262,7 +273,7 @@ bin/rails generate schoolgirl_uniform:install Signup --api
 bin/rails db:migrate
 ```
 
-It creates the form, an `ActionController::API` controller at `/api/signup`, its routes, and the table where answers are kept between steps. No views. (In apps made with `rails new --api`, `--api` is the default.)
+It creates the form, an `ActionController::API` controller at `/api/signup`, its routes, and the table where answers are kept between steps (schedule its cleanup: see [Deleting expired drafts](#deleting-expired-drafts)). No views. (In apps made with `rails new --api`, `--api` is the default.)
 
 `GET /api/signup` returns the current step, the steps with their titles, the fields to show and the answers so far. `POST /api/signup/:step` returns the next step, `422` with errors, or `201` with the `identifier` once saved.
 
@@ -300,6 +311,8 @@ SchoolgirlUniform.storage_options = { expires_in: 7.days }
 | `:database` | the `schoolgirl_uniform_drafts` table | `expires_in:` (1 day) |
 | any object | wherever you like | |
 
+`expires_in` counts from the last answer, and `expires_in: nil` keeps answers until the wizard is finished.
+
 Except for `:session`, the session only holds a random token, and the answers are encrypted and signed (with a key derived from `secret_key_base`) before they reach the store, so passwords and other answers aren't readable there.
 
 For `:database`, create the table first:
@@ -309,16 +322,45 @@ bin/rails generate schoolgirl_uniform:database_storage
 bin/rails db:migrate
 ```
 
-Expired drafts are ignored. Delete them from time to time, e.g. in a recurring job: `SchoolgirlUniform::Storage::Database.new(expires_in: 7.days).purge_expired`.
+### Deleting expired drafts
+
+`:cache` and `:redis` expire answers by themselves. With `:database`, an expired draft is no longer read, but its row stays until you delete it. Run this every day, from cron or your job scheduler:
+
+```bash
+bin/rails schoolgirl_uniform:purge_drafts
+```
+
+or with Solid Queue, in `config/recurring.yml`:
+
+```yaml
+purge_wizard_drafts:
+  command: "SchoolgirlUniform.purge_expired_drafts"
+  schedule: every day at 4am
+```
+
+It deletes drafts older than the longest `expires_in` of your `:database` wizards (the global setting and every controller's `wizard_storage`), so no wizard loses answers it would still read. If one of them never expires, nothing is deleted. `SchoolgirlUniform.purge_expired_drafts(older_than: 30.days)` sets the age yourself.
+
+### Custom stores
 
 A custom store is any object (or a class, built with the given options) that responds to `read(key)`, `write(key, value)` and `delete(key)`. Values are encrypted strings:
 
 ```ruby
 class MemcachedStore
-  def initialize(client:) = @client = client
-  def read(key) = @client.get(key)
-  def write(key, value) = @client.set(key, value, 1.day.to_i)
-  def delete(key) = @client.delete(key)
+  def initialize(client:)
+    @client = client
+  end
+
+  def read(key)
+    @client.get(key)
+  end
+
+  def write(key, value)
+    @client.set(key, value, 1.day.to_i)
+  end
+
+  def delete(key)
+    @client.delete(key)
+  end
 end
 
 wizard_storage MemcachedStore, client: Dalli::Client.new
@@ -356,7 +398,7 @@ Steps without a title now show their name humanized ("Contact info") instead of 
 
 ## Requirements
 
-Ruby 3.2+ and Rails 7.1+ (Active Record is needed to save the form).
+Ruby 3.2+ and Rails 7.1+. Active Record is optional: with it, `save!` runs in a transaction, and the `:database` store needs it.
 
 <br>
 
@@ -366,7 +408,7 @@ Ruby 3.2+ and Rails 7.1+ (Active Record is needed to save the form).
 bundle install
 bundle exec rspec
 ```
-To test against another Rails version: `RAILS_VERSION=7.2 bundle update && RAILS_VERSION=7.2 bundle exec rspec`.
+To test against another Rails version: `RAILS_VERSION=7.2 bundle update && RAILS_VERSION=7.2 bundle exec rspec`. The Redis store is also tested against a real server when `REDIS_URL` is set, e.g. `REDIS_URL=redis://localhost:6379/15 bundle exec rspec`.
 
 <br>
 

@@ -5,15 +5,15 @@
 
 <div class="su-field">
   <%= form.label :gender %>
-  <%= form.select :gender, [:male, :female, :else], prompt: 'Select Gender' %>
+  <%= form.select :gender, [%w[Female female], %w[Male male], %w[Other other]], prompt: 'Select gender' %>
 </div>
 
 <div class="su-field">
   <%= form.label :favourite_color %>
-  <%= form.select :favourite_color, [:red, :green , :blue], prompt: 'Select Color' %>
+  <%= form.select :favourite_color, [%w[Red red], %w[Green green], %w[Blue blue]], prompt: 'Select color' %>
 </div>
 
 <div class="su-field">
   <%= form.label :device_type %>
-  <%= form.select :device_type, [:android, :ios, :other], prompt: 'Select Device' %>
+  <%= form.select :device_type, [%w[Android android], %w[iOS ios], %w[Other other]], prompt: 'Select device' %>
 </div>

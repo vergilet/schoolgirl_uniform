@@ -5,7 +5,9 @@ require "spec_helper"
 RSpec.describe "Wizard storage" do
   include Rack::Test::Methods
 
-  def app = Rails.application
+  def app
+    Rails.application
+  end
 
   def session_cookie
     rack_mock_session.cookie_jar["_dummy_session"].to_s
@@ -14,7 +16,9 @@ RSpec.describe "Wizard storage" do
   context "with the database store" do
     let(:drafts) { SchoolgirlUniform::Storage::Database::Draft }
 
-    def submit(step, attrs) = post("/database-survey/#{step}", database_survey_form: attrs)
+    def submit(step, attrs)
+      post("/database-survey/#{step}", database_survey_form: attrs)
+    end
 
     it "keeps answers in the table and deletes them once saved" do
       # Encrypted data is Base64, which has no spaces, so a name with a space
@@ -41,7 +45,9 @@ RSpec.describe "Wizard storage" do
   end
 
   context "with a custom store" do
-    def submit(step, attrs) = post("/custom-store-survey/#{step}", custom_store_survey_form: attrs)
+    def submit(step, attrs)
+      post("/custom-store-survey/#{step}", custom_store_survey_form: attrs)
+    end
 
     it "keeps large answers out of the 4 KB session cookie" do
       long_name = "A" * 5_000

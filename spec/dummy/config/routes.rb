@@ -12,7 +12,7 @@ Rails.application.routes.draw do
     end
   end
 
-  { profile: "profile", api_profile: "api/profile", user_api_profile: "api/user-profile" }.each do |name, path|
+  { profile: "profile", api_profile: "api/profile", user_api_profile: "api/user-profile", signup: "signup" }.each do |name, path|
     resource name, path: path, controller: name.to_s, only: :show do
       get :finish
       match ':step', action: :current, via: [:get, :post], as: :step, format: false

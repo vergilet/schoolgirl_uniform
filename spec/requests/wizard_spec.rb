@@ -5,7 +5,9 @@ require "spec_helper"
 RSpec.describe "Wizard requests" do
   include Rack::Test::Methods
 
-  def app = Rails.application
+  def app
+    Rails.application
+  end
 
   def submit(step, attrs = {})
     post "/survey/#{step}", survey_form: attrs
@@ -45,6 +47,12 @@ RSpec.describe "Wizard requests" do
     follow_redirect!
     expect(last_response.body).to include("Finished: Ann (ann@example.com)")
     expect(User.count).to eq(1)
+  end
+
+  it "loads the form only for the wizard's own actions" do
+    expect(SurveyForm).not_to receive(:new)
+    get "/survey/finish" # nothing finished yet: the app's finish redirects to the start
+    expect(last_response).to be_redirect
   end
 
   it "re-renders an invalid step with 422 so Turbo shows the errors" do

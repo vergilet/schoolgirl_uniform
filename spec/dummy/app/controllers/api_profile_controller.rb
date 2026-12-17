@@ -4,5 +4,7 @@ class ApiProfileController < ActionController::API
 
   private
 
-  def wizard_form_class = ProfileForm
+  def wizard_form_class
+    ProfileForm
+  end
 end

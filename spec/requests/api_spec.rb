@@ -5,9 +5,13 @@ require "spec_helper"
 RSpec.describe "Wizard JSON API" do
   include Rack::Test::Methods
 
-  def app = Rails.application
+  def app
+    Rails.application
+  end
 
-  def json = JSON.parse(last_response.body)
+  def json
+    JSON.parse(last_response.body)
+  end
 
   def api(method, path, body = nil, token: @token)
     header "Accept", "application/json"
