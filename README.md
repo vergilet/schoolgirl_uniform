@@ -16,35 +16,35 @@
   </a>
 </p>
 
-:feet: Multistep form concept for Rails projects. Allows to create complex forms for a few models simultaneously. Supports selectable per step validations without data persistence into db.
+:feet: Multistep forms (wizards) for Rails. One form object can fill several models at once, each step has its own fields and validations, and nothing is written to the database until the last step is submitted. Use the generated views, your own, or the JSON API from your own front end.
 > Answers are kept in the session until the last step is saved. Cookie sessions are limited to 4 KB, so for bigger forms use a cache, Redis or the database instead: see [Storage](#storage).
 
 <br>
 
-### Installation
+## Installation
 
-To start using it just add this line to your application's Gemfile:
+Add the gem to your Gemfile:
 
 ```ruby
 gem 'schoolgirl_uniform'
 ```
 <br>
 
-Then you need to generate scaffold for future multistep form:
+Then generate a wizard:
 
-```ruby
-$ rails generate schoolgirl_uniform:install CatgirlsSurvey
+```sh
+bin/rails generate schoolgirl_uniform:install CatgirlsSurvey
 ```
 
-> You can also use snake case, so `catgirls_survey` would be identical to `CatgirlsSurvey` and will generate the same output during scaffolding.
+> Snake case works too: `catgirls_survey` generates the same files.
 
-It creates the form, controller, views, routes and a stylesheet. Start the server and open `/catgirls-survey`: the example works as generated. Its `save!` is empty, so replace it with your own records (see step 2 below).
+It creates the form, controller, views, routes and a stylesheet. Start the server and open `/catgirls-survey`: the example works as generated. Its `save!` is empty, so replace it with your own records (see step 2 below). For a JSON API instead of views, add `--api` (see [API](#api)).
 
 <br>
 
-### Usage and Config
+## Usage
 
-To achieve working multistep form you need to configure FVC:
+A wizard has three parts:
 
 - :womans_clothes: [**Form**](#womans_clothes-form)
 
@@ -59,12 +59,12 @@ To achieve working multistep form you need to configure FVC:
   </a>
 </p>
 
-### :womans_clothes: Form
+## :womans_clothes: Form
     e.g. CatgirlsSurveyForm - app/forms/catgirls_survey_form.rb
 
 <br>
 
-#### 1. Declare each step with its fields and validations:
+### 1. Declare each step with its fields and validations
 
   ```ruby
   class CatgirlsSurveyForm
@@ -96,13 +96,15 @@ To achieve working multistep form you need to configure FVC:
   ```
 Steps are shown in the order they are declared. A step's validations only run on that step, and only the step's own fields are accepted when it is submitted.
 
-`sensitive` attributes (such as passwords) keep their stored value when resubmitted blank, so users who go back a step don't have to retype them, and are left out of JSON responses. In views, use `password_field` for them: it always renders empty.
+Mark passwords and similar fields `sensitive`. When such a field is submitted blank, its stored value is kept, so users who go back a step don't have to retype it, and it is left out of JSON responses. In views, render it with `password_field`, which is always empty.
 
-:blue_book: How to [customize steps titles and descriptions](https://github.com/vergilet/schoolgirl_uniform/wiki/1.-Decorate-steps) \
+Titles and descriptions can also be translated: see [Translations](#translations).
+
+:blue_book: How to [customize step titles and descriptions](https://github.com/vergilet/schoolgirl_uniform/wiki/1.-Decorate-steps) \
 :blue_book: Different types and [how to use `Array`, `Hash` and custom types](https://github.com/vergilet/schoolgirl_uniform/wiki/4.-Array-and-Hash-and-other-custom-types)
 
 <details>
-<summary>The 1.x style still works: <code>steps</code> plus <code>if: :first?</code> validations</summary>
+<summary>Or list the steps without blocks: <code>steps</code> plus <code>if: :first?</code> validations</summary>
 
   ```ruby
   attribute :username, :string
@@ -110,21 +112,17 @@ Steps are shown in the order they are declared. A step's validations only run on
 
   steps %w[first second]
 
-  def self.steps_details
-    { first: 'Credentials', second: { title: 'Personal Details', description: 'About you' } }
-  end
-
   with_options if: :first? do |step|
     step.validates :username, presence: true
   end
   ```
-  Forms written this way accept every field on every step.
+  Forms written this way accept every field on every step. Their step titles come from [translations](#translations), or from the step name ("First").
 </details>
 
 <br>
 
-#### 2. Inside `save!` method build your records, set them with form attributes and save.
-  
+### 2. Build and save your records in `save!`
+
   ```ruby
   def save!
     user.save!
@@ -135,28 +133,25 @@ Steps are shown in the order they are declared. A step's validations only run on
   end
   ```
 `save!` runs in a transaction, and every step is validated again before it is called. If a record raises `ActiveRecord::RecordInvalid`, or you add errors to the form inside `save!`, everything is rolled back and the errors are shown on the form. Other exceptions are raised as usual.
-:blue_book: Check more [complex examples and how to read them on the controller](https://github.com/vergilet/schoolgirl_uniform/wiki/5.-Returning-Complex-Results). 
+
+:blue_book: More [complex results, and how to read them in the controller](https://github.com/vergilet/schoolgirl_uniform/wiki/5.-Returning-Complex-Results)
 
 <br>
 
-### :dress: View
- - Scaffolding will generate example structure of view files:
-    - _show.html.erb_
-    - _finish.html.erb_
-    - __wizard.html.erb_
-    - __form_errors.html.erb_
-    
-    and steps/:
-    - __first.html.erb_
-    - __second.html.erb_
-    - __third.html.erb_
+## :dress: View
 
-    and _app/assets/stylesheets/schoolgirl_uniform.css_
+The generator creates these views in `app/views/catgirls_survey/`:
 
-:exclamation: Please notice that **_show_** and **_finish_** are action views, others are partials. \
-:art: The views are yours to change. Without them the gem falls back to unstyled defaults.
+- `show.html.erb` and `finish.html.erb`: the pages for a step and for the end
+- `_wizard.html.erb`: the step indicator
+- `_form_errors.html.erb`: the error list
+- `steps/_first.html.erb`, `steps/_second.html.erb`, `steps/_third.html.erb`: one partial per step
 
-#### :art: Styles
+and the stylesheet `app/assets/stylesheets/schoolgirl_uniform.css`.
+
+The views are yours to change. If you delete `show`, `_wizard` or `_form_errors`, the gem falls back to its own unstyled versions.
+
+### :art: Styles
 
 Every rule in `schoolgirl_uniform.css` is wrapped in `:where()`, so it has zero specificity and any rule of yours wins, whatever order the files load in. Classes start with `su-`. Change the look with variables:
 
@@ -165,29 +160,34 @@ Every rule in `schoolgirl_uniform.css` is wrapped in `:where()`, so it has zero 
 .su-field { margin-bottom: 8px; }
 ```
 
-Rails 8 layouts (`stylesheet_link_tag :app`) and Sprockets' `require_tree .` load the file automatically. With another setup, link it yourself (`stylesheet_link_tag "schoolgirl_uniform"`) or delete it and use your own CSS framework.
-<br>
+Rails 8 layouts (`stylesheet_link_tag :app`) and Sprockets' `require_tree .` load the file automatically. With another setup, link it yourself (`stylesheet_link_tag "schoolgirl_uniform"`), or delete it and use your own CSS framework.
 
-#### :infinity: Steps
+:blue_book: [Customize the step indicator](https://github.com/vergilet/schoolgirl_uniform/wiki/2.-Customize-Wizard), e.g. as a vertical list
 
-By default Scaffolding generates 3 steps, but you can modify, delete or add new steps. \
-Just make sure that steps are **__partials_** and match corresponded names inside **_Form_** (e.g. CatgirlsSurveyForm): 
+### :infinity: Steps
 
-  ```ruby
-  # app/views/catgirls_survey/steps/_first.html.erb
-  
+The generator creates 3 steps; change, remove or add as many as you need. Each step in the form needs a partial of the same name in `steps/`, which receives the form builder as `form`:
+
+```erb
+<%# app/views/catgirls_survey/steps/_first.html.erb %>
+<div class="su-field">
   <%= form.label :username %>
   <%= form.text_field :username %>
-  <br>
+</div>
+
+<div class="su-field">
   <%= form.label :password %>
-  <%= form.text_field :password %>
-  ```
+  <%= form.password_field :password %>
+</div>
+```
+
 <br>
 
-### :school_satchel: Controller
+## :school_satchel: Controller
     e.g. CatgirlsSurveyController - app/controllers/catgirls_survey_controller.rb
 
 Any controller can be a wizard: inherit from your `ApplicationController` (so your login checks, layout and error handling apply) and include the concern.
+
 ```ruby
 class CatgirlsSurveyController < ApplicationController
   include SchoolgirlUniform::Wizard
@@ -198,11 +198,12 @@ class CatgirlsSurveyController < ApplicationController
   end
 end
 ```
-`finished_identifier` is the `identifier` you set in `.save!`. It is read from the session, so users only see their own result.
+`finished_identifier` is the `@identifier` you set in `save!`. It is read from the session, so users only see their own result.
 
 The generated finish page links back to `/`. Point it wherever suits your app, such as `link_to 'View your profile', @record`, or skip the page and `redirect_to` the record from `finish`.
 
 The generator adds these routes:
+
 ```ruby
 resource :catgirls_survey, path: 'catgirls-survey', controller: 'catgirls_survey', only: :show do
   get :finish
@@ -214,13 +215,12 @@ Each step has its own URL, with hyphens instead of underscores: a `contact_info`
 Views can use `wizard_step_path(step)`, `wizard_previous_step_path` (nil on the first step) and `wizard_param_key`. Override the private `wizard_step_partial(step)` to render step partials from another folder.
 
 The form class is inferred from the controller name (`CatgirlsSurveyController` → `CatgirlsSurveyForm`). Override the private `wizard_form_class` method to use another one.
-:blue_book: Check more [complex examples and how to read them on the controller](https://github.com/vergilet/schoolgirl_uniform/wiki/5.-Returning-Complex-Results). 
 
 <br>
 
 ## Translations
 
-Button labels and the generated finish page's texts come from I18n. Override them in your locale files:
+Button labels and the texts of the generated finish page come from I18n, with English built in. Add your languages, or override the English texts, in your locale files. For example, in Ukrainian:
 
 ```yaml
 # config/locales/uk.yml
@@ -234,6 +234,22 @@ uk:
       body: "Ваші відповіді надіслано."
       home: "На головну"
 ```
+
+Step titles and descriptions are looked up under the form's name, so they follow the visitor's locale too:
+
+```yaml
+uk:
+  schoolgirl_uniform:
+    steps:
+      catgirls_survey_form:
+        first:
+          title: "Обліковий запис"
+        third:
+          title: "Контакти"
+          description: "Як з вами зв'язатися"
+```
+
+A step without a translation uses the `title:` and `description:` given to `step`, and then its name ("Contact info" for `contact_info`). Subclassed forms use their parent's translations unless they have their own. Field labels and error messages are translated the Rails way, under `activemodel.attributes.catgirls_survey_form` and `activemodel.errors`.
 
 <br>
 
@@ -310,16 +326,31 @@ wizard_storage MemcachedStore, client: Dalli::Client.new
 
 <br>
 
-## Upgrading from 1.x
+## Upgrading to 3.0
 
-Controllers that inherit from `SchoolgirlUniform::BaseController` keep working with their old routes and views. To move to the new setup:
+**From 2.x**, only step titles change. `steps_details` was removed, and a form that still defines it raises an error at boot. Move each title to its step, or to your locale files (see [Translations](#translations)):
 
-1. Change the controller to `class CatgirlsSurveyController < ApplicationController` with `include SchoolgirlUniform::Wizard`, and delete its `initialize_form` and `paths` methods (they are no longer called; Rails logs a deprecation warning while they exist).
-2. Replace its routes with the ones above.
-3. In `show.html.erb`, use `wizard_step_path(@form.current_step)` and `wizard_previous_step_path` instead of `form_carrier`, use `wizard_param_key` for the form name, and remove the hidden `step` field. Remove the `body { ... }` styles, since the page now renders inside your layout.
+```ruby
+# 2.x
+steps %w[first second]
+def self.steps_details
+  { first: 'Credentials', second: { title: 'Personal Details', description: 'About you' } }
+end
+
+# 3.0
+step :first, title: 'Credentials'
+step :second, title: 'Personal Details', description: 'About you'
+```
+
+Steps without a title now show their name humanized ("Contact info") instead of as written (`contact_info`). If you used `form.steps_details` in your own views, use `form.step_title(step)` and `form.step_description(step)`.
+
+**From 1.x**, `SchoolgirlUniform::BaseController` is gone, so update each wizard. For a big app, upgrading to 2.0 first lets you do it step by step, with deprecation warnings.
+
+1. Change the controller to `class CatgirlsSurveyController < ApplicationController` with `include SchoolgirlUniform::Wizard`, and delete its `initialize_form` and `paths` methods.
+2. Replace its routes with the ones above. The `current` and `previous` routes are gone.
+3. In `show.html.erb`, use `wizard_step_path(@form.current_step)` and `wizard_previous_step_path` instead of `form_carrier`, use `wizard_param_key` for the form name, and remove the hidden `step` field. Remove the `body { ... }` styles, since the page now renders inside your layout. Or delete the view and use the gem's own.
 4. In `finish`, load the record with `finished_identifier` instead of `params[:identifier]`.
-
-`BaseController`, `form_carrier`, the `previous` route and `params[:identifier]` will be removed in 3.0.
+5. Move the titles from `steps_details`, as above.
 
 <br>
 
@@ -335,27 +366,27 @@ Ruby 3.2+ and Rails 7.1+ (Active Record is needed to save the form).
 bundle install
 bundle exec rspec
 ```
-Run against another Rails version with `RAILS_VERSION=7.2 bundle update && RAILS_VERSION=7.2 bundle exec rspec`.
+To test against another Rails version: `RAILS_VERSION=7.2 bundle update && RAILS_VERSION=7.2 bundle exec rspec`.
 
 <br>
 
 ## Contributing
 
-Bug reports and pull requests are welcome on GitHub at https://github.com/vergilet/schoolgirl_uniform
-    
-Feel free to contribute:
-1. Fork it (https://github.com/vergilet/schoolgirl_uniform/fork)
-2. Create your feature branch (git checkout -b my-new-feature)
-3. Commit your changes (git commit -am 'Add some feature')
-4. Push to the branch (git push origin my-new-feature)
-5. Create new Pull Request
+Bug reports and pull requests are welcome on [GitHub](https://github.com/vergilet/schoolgirl_uniform/issues).
 
+1. [Fork it](https://github.com/vergilet/schoolgirl_uniform/fork)
+2. Create your feature branch (`git checkout -b my-new-feature`)
+3. Commit your changes (`git commit -am 'Add some feature'`)
+4. Push to the branch (`git push origin my-new-feature`)
+5. Open a pull request
 
+<br>
 
 ## License
+
 The gem is available as open source under the terms of the MIT License.
 
 Copyright © 2016 Yaro.
 
-[![GitHub license](https://img.shields.io/badge/license-MIT-brightgreen)](https://raw.githubusercontent.com/vergilet/schoolgirl_uniform/master/LICENSE)
+[![GitHub license](https://img.shields.io/badge/license-MIT-brightgreen)](https://raw.githubusercontent.com/vergilet/schoolgirl_uniform/master/LICENSE.txt)
 

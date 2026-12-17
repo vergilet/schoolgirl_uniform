@@ -5,6 +5,59 @@ require "spec_helper"
 RSpec.describe SchoolgirlUniform::Uniformable do
   let(:form) { SurveyForm.new }
 
+  describe "step titles and descriptions" do
+    let(:titled) do
+      Class.new do
+        include SchoolgirlUniform::Uniformable
+        def self.name = "TitledForm"
+
+        step :credentials, title: "Credentials", description: "How you sign in"
+        step :contact_info
+      end
+    end
+
+    it "translates them per locale, from schoolgirl_uniform.steps.<form>.<step>" do
+      expect(form.step_title("second")).to eq("Age")
+      expect(form.step_description("second")).to eq("You must be 18 or older")
+      I18n.with_locale(:uk) { expect(form.step_title("first")).to eq("Хто") }
+    end
+
+    it "falls back to the step's title: and description:, then to the humanized step name" do
+      expect(titled.step_title("credentials")).to eq("Credentials")
+      expect(titled.step_description("credentials")).to eq("How you sign in")
+      expect(titled.new.step_title("contact_info")).to eq("Contact info")
+      expect(titled.step_description("contact_info")).to be_nil
+      I18n.with_locale(:uk) { expect(form.step_title("second")).to eq("Second") }
+    end
+
+    it "prefers a translation over title:" do
+      I18n.backend.store_translations(:en, schoolgirl_uniform: { steps: { titled_form: { credentials: { title: "Sign in" } } } })
+      expect(titled.step_title("credentials")).to eq("Sign in")
+      expect(titled.step_description("credentials")).to eq("How you sign in")
+    ensure
+      I18n.backend.reload!
+    end
+
+    it "uses a parent form's translations in subclasses" do
+      stub_const("KidSurveyForm", Class.new(SurveyForm))
+      expect(KidSurveyForm.step_title("second")).to eq("Age")
+
+      I18n.backend.store_translations(:en, schoolgirl_uniform: { steps: { kid_survey_form: { second: { title: "Years" } } } })
+      expect(KidSurveyForm.step_title("second")).to eq("Years")
+    ensure
+      I18n.backend.reload!
+    end
+
+    it "works for anonymous form classes" do
+      klass = Class.new do
+        include SchoolgirlUniform::Uniformable
+        step :one, title: "One!"
+        step :two
+      end
+      expect([klass.step_title("one"), klass.step_title("two")]).to eq(["One!", "Two"])
+    end
+  end
+
   describe "steps" do
     it "starts on the first step and defines step predicates" do
       expect(form.current_step).to eq("first")
@@ -17,29 +70,16 @@ RSpec.describe SchoolgirlUniform::Uniformable do
       expect(SurveyForm.new(step: "removed_step").current_step).to eq("first")
     end
 
-    it "uses step details for titles, falling back to the step name" do
-      expect(form.step_title("second")).to eq("Age")
+    it "refuses steps_details, removed in 3.0, with directions" do
+      expect do
+        Class.new do
+          include SchoolgirlUniform::Uniformable
+          def self.name = "OldForm"
+          steps %w[first]
 
-      klass = Class.new do
-        include SchoolgirlUniform::Uniformable
-        def self.name = "PlainForm"
-        steps :one, :two
-      end
-      expect(klass.new.step_title("two")).to eq("two")
-    end
-
-    it "reads titles and descriptions from steps_details hashes" do
-      klass = Class.new do
-        include SchoolgirlUniform::Uniformable
-        steps %w[first second third]
-
-        def self.steps_details
-          { first: "Credentials", second: { title: "Personal" }, third: { title: "Contact", description: "Some info" } }
+          def self.steps_details = { first: "Credentials" }
         end
-      end
-      form = klass.new
-      expect(form.steps.map { |s| [form.step_title(s), form.step_description(s)] })
-        .to eq([["Credentials", nil], ["Personal", nil], ["Contact", "Some info"]])
+      end.to raise_error(NotImplementedError, /OldForm\.steps_details was removed.*schoolgirl_uniform\.steps\.old_form/m)
     end
 
     it "is inherited by subclasses" do

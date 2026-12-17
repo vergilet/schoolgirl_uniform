@@ -7,9 +7,7 @@ class SurveyForm
 
   steps %w[first second contact_info]
 
-  def self.steps_details
-    { first: "Who", second: "Age", contact_info: "Contact" }
-  end
+  # Step titles are in config/locales/*.yml.
 
   validates :name, presence: true, if: :first?
   validates :age, numericality: { greater_than_or_equal_to: 18 }, if: :second?

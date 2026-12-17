@@ -1,0 +1,11 @@
+en:
+  schoolgirl_uniform:
+    steps:
+      survey_form:
+        first:
+          title: "Who"
+        second:
+          title: "Age"
+          description: "You must be 18 or older"
+        contact_info:
+          title: "Contact"

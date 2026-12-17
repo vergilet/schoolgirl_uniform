@@ -1,0 +1,9 @@
+uk:
+  schoolgirl_uniform:
+    steps:
+      survey_form:
+        first:
+          title: "Хто"
+      profile_form:
+        account:
+          title: "Обліковий запис"
