@@ -51,20 +51,27 @@ module SchoolgirlUniform
 
     private
 
+    # nil when a :database wizard never expires its drafts.
     def longest_draft_lifetime
-      Rails.application.eager_load! unless Rails.application.config.eager_load
-      configs = [[storage, storage_options]]
-      configs += AbstractController::Base.descendants.filter_map do |controller|
-        controller.wizard_storage_config if controller.respond_to?(:wizard_storage_config)
-      end
-
-      database_configs = configs.select { |type, _options| %i[database active_record].include?(type) }
-      lifetimes = database_configs.map do |_type, options|
+      lifetimes = database_storage_configs.map do |_type, options|
         (options || {}).symbolize_keys.fetch(:expires_in, Storage::Database::DEFAULT_EXPIRES_IN)
       end
       return Storage::Database::DEFAULT_EXPIRES_IN if lifetimes.empty?
 
       lifetimes.include?(nil) ? nil : lifetimes.max
+    end
+
+    # The global storage setting and every wizard controller's wizard_storage,
+    # where they use the :database store.
+    def database_storage_configs
+      Rails.application.eager_load! unless Rails.application.config.eager_load
+      controller_configs = AbstractController::Base.descendants.filter_map do |controller|
+        controller.wizard_storage_config if controller.respond_to?(:wizard_storage_config)
+      end
+
+      [[storage, storage_options], *controller_configs].select do |type, _options|
+        %i[database active_record].include?(type)
+      end
     end
   end
 end

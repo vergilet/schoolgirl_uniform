@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Internal tidying, no change in behaviour: the step list of the JSON state is built by `wizard_json_steps` (overridable like `wizard_json_state`), and the purge's lifetime lookup is split in two.
+
 ## 3.1.0
 
 ### Added
