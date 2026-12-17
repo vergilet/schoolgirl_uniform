@@ -7,22 +7,83 @@ module SchoolgirlUniform
     included do
       include ActiveModel::Model
       include ActiveModel::Attributes
+
+      class_attribute :_step_details, instance_accessor: false, default: {}
+      class_attribute :_step_attributes, instance_accessor: false, default: {}
+      class_attribute :_sensitive_attributes, instance_accessor: false, default: []
+    end
+
+    # Evaluates a `step` block: attributes declared in it belong to the step,
+    # and its validations only run on that step.
+    class StepBuilder
+      def initialize(form_class, step_name)
+        @form_class = form_class
+        @step_name = step_name
+      end
+
+      def attribute(name, *args, **options)
+        @form_class.attribute(name, *args, **options)
+        declared = @form_class._step_attributes
+        @form_class._step_attributes = declared.merge(@step_name => [*declared[@step_name], name.to_s].uniq)
+      end
+
+      def validates(*args, **options)
+        @form_class.validates(*args, **on_this_step(options))
+      end
+
+      def validate(*args, **options, &block)
+        @form_class.validate(*args, **on_this_step(options), &block)
+      end
+
+      def sensitive(*names)
+        @form_class.sensitive(*names)
+      end
+
+      private
+
+      def on_this_step(options)
+        options.merge(if: [:"#{@step_name}?", *Array(options[:if])])
+      end
     end
 
     class_methods do
+      # Declares all steps at once; validations use `if: :first?` and so on.
+      # Without arguments, returns the step names.
       def steps(*step_list)
-        list = step_list.flatten.map(&:to_s).freeze
+        return defined_steps if step_list.empty?
+
+        list = step_list.flatten.map(&:to_s)
         raise ArgumentError, "#{name}.steps needs at least one step" if list.empty?
 
-        @defined_steps = list
-        attribute :step, :string, default: list.first
+        @defined_steps = []
+        list.each { |step_name| register_step(step_name) }
+      end
 
-        list.each do |step_name|
-          helper_method_name = "#{step_name}?"
-          next if method_defined?(helper_method_name)
+      # Declares one step with its own attributes and validations:
+      #
+      #   step :credentials, title: "Credentials", description: "How you sign in" do
+      #     attribute :username, :string
+      #     validates :username, presence: true
+      #   end
+      #
+      # Only the attributes declared in a step are accepted when it is submitted.
+      def step(step_name, title: nil, description: nil, &block)
+        step_name = step_name.to_s
+        register_step(step_name)
+        details = { title: title, description: description }.compact
+        self._step_details = _step_details.merge(step_name => details) if details.any?
+        StepBuilder.new(self, step_name).instance_eval(&block) if block
+      end
 
-          define_method(helper_method_name) { current_step == step_name }
-        end
+      # Attributes that keep their stored value when resubmitted blank (e.g.
+      # passwords: password fields render empty) and are left out of JSON
+      # responses. Render them with password_field, which never shows them.
+      def sensitive(*names)
+        self._sensitive_attributes = (_sensitive_attributes + names.map(&:to_s)).uniq
+      end
+
+      def sensitive_attribute_names
+        _sensitive_attributes
       end
 
       def defined_steps
@@ -31,8 +92,28 @@ module SchoolgirlUniform
         superclass.respond_to?(:defined_steps) ? superclass.defined_steps : []
       end
 
+      # { step: "Title" } or { step: { title: "Title", description: "..." } }.
+      # Defined by `step ... title:, description:`, or override this method.
       def steps_details
-        defined_steps.to_h { |step| [step.to_sym, step] }
+        defined_steps.to_h { |step| [step.to_sym, _step_details[step] || step] }
+      end
+
+      # The attributes a step accepts: those declared in its `step` block, or
+      # every attribute when the form declares its steps with `steps`.
+      def attributes_for_step(step_name)
+        return _step_attributes.fetch(step_name.to_s, []) if _step_attributes.any?
+
+        attribute_names - ["step"]
+      end
+
+      private
+
+      def register_step(step_name)
+        @defined_steps = [*defined_steps, step_name].uniq.freeze
+        attribute :step, :string, default: @defined_steps.first
+
+        helper_method_name = "#{step_name}?"
+        define_method(helper_method_name) { current_step == step_name } unless method_defined?(helper_method_name)
       end
     end
 
@@ -127,8 +208,13 @@ module SchoolgirlUniform
     end
 
     def step_title(step_name)
-      details = steps_details
-      details[step_name.to_sym] || details[step_name.to_s] || step_name
+      detail = step_detail(step_name)
+      (detail.is_a?(Hash) ? detail[:title] || detail["title"] : detail).presence || step_name.to_s
+    end
+
+    def step_description(step_name)
+      detail = step_detail(step_name)
+      detail[:description] || detail["description"] if detail.is_a?(Hash)
     end
 
     def current_step_index
@@ -140,6 +226,11 @@ module SchoolgirlUniform
     end
 
     private
+
+    def step_detail(step_name)
+      details = steps_details
+      details[step_name.to_sym] || details[step_name.to_s]
+    end
 
     def shift_step(delta)
       idx = current_step_index

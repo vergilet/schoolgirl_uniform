@@ -1,0 +1,10 @@
+class CreateSchoolgirlUniformDrafts < ActiveRecord::Migration<%= migration_version %>
+  def change
+    create_table :schoolgirl_uniform_drafts do |t|
+      t.string :key, null: false, index: { unique: true }
+      t.text :data, null: false
+      t.timestamps
+      t.index :updated_at
+    end
+  end
+end

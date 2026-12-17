@@ -18,7 +18,7 @@ RSpec.describe "Wizard requests" do
   def complete_wizard(name: "Ann", age: 20, email: "ann@example.com")
     submit(:first, name: name)
     submit(:second, age: age)
-    submit(:third, email: email)
+    submit(:contact_info, email: email)
   end
 
   it "walks through every step inside the app layout and finishes" do
@@ -38,7 +38,7 @@ RSpec.describe "Wizard requests" do
     expect(last_response.body).to include('href="/survey/first">Back', 'action="/survey/second"')
 
     submit(:second, age: 20)
-    submit(:third, email: "ann@example.com")
+    submit(:contact_info, email: "ann@example.com")
     expect(last_response.status).to eq(303)
     expect(redirected_to).to eq("/survey/finish")
 
@@ -54,24 +54,24 @@ RSpec.describe "Wizard requests" do
   end
 
   it "does not open a step before the earlier ones are valid" do
-    get "/survey/third"
+    get "/survey/contact-info"
     expect(redirected_to).to eq("/survey/first")
 
-    submit(:third, email: "ann@example.com")
+    submit(:contact_info, email: "ann@example.com")
     expect(last_response.status).to eq(303)
     expect(redirected_to).to eq("/survey/first")
     expect(User.count).to eq(0)
   end
 
   it "ignores a submitted step param" do
-    submit(:first, step: "third", name: "Ann")
+    submit(:first, step: "contact_info", name: "Ann")
     expect(redirected_to).to eq("/survey/second")
   end
 
   it "validates every step again before saving" do
     submit(:first, name: "Ann")
     submit(:second, age: 20)
-    submit(:third, age: 5, email: "ann@example.com") # tampered earlier answer
+    submit(:contact_info, age: 5, email: "ann@example.com") # tampered earlier answer
     expect(last_response.status).to eq(422)
     expect(last_response.body).to include('name="survey_form[age]"', 'action="/survey/second"')
     expect(User.count).to eq(0)
@@ -94,7 +94,7 @@ RSpec.describe "Wizard requests" do
 
   it "clears the answers once finished" do
     complete_wizard
-    get "/survey/third"
+    get "/survey/contact-info"
     expect(redirected_to).to eq("/survey/first")
   end
 
@@ -114,11 +114,19 @@ RSpec.describe "Wizard requests" do
 
     submit(:first, name: "Bea")
     expect(redirected_to).to eq("/survey/second")
-    get "/survey/third"
+    get "/survey/contact-info"
     expect(last_response.status).to eq(200)
 
-    submit(:third, email: "bea@example.com")
+    submit(:contact_info, email: "bea@example.com")
     expect(User.last.attributes).to include("name" => "Bea", "age" => 20)
+  end
+
+  it "accepts the underscore form of a step name" do
+    submit(:first, name: "Ann")
+    submit(:second, age: 20)
+    get "/survey/contact_info"
+    expect(last_response.status).to eq(200)
+    expect(last_response.body).to include('action="/survey/contact-info"')
   end
 
   it "redirects unknown steps" do

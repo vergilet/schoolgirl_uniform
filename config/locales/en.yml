@@ -1,0 +1,9 @@
+en:
+  schoolgirl_uniform:
+    back: "Back"
+    next: "Next Step"
+    submit: "Submit Details"
+    finish:
+      title: "Thank you!"
+      body: "Your answers were submitted."
+      home: "Back to home"

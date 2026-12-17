@@ -48,7 +48,7 @@ RSpec.describe "1.x controllers (SchoolgirlUniform::BaseController)" do
     expect(last_response.body).not_to include('data-layout="application"')
 
     submit(:second, age: 20)
-    submit(:third, email: "ann@example.com")
+    submit(:contact_info, email: "ann@example.com")
     expect(redirected_to).to eq("/legacy_survey/finish?identifier=#{User.last.id}")
 
     follow_redirect!

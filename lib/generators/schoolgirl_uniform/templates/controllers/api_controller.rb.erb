@@ -1,0 +1,22 @@
+# JSON API for <%= class_name %>Form, at /api/<%= file_name.dasherize %>. See
+# https://github.com/vergilet/schoolgirl_uniform/wiki/6.-JSON-API
+#
+#   GET  /api/<%= file_name.dasherize %>        the current step
+#   GET  /api/<%= file_name.dasherize %>/:step  a step
+#   POST /api/<%= file_name.dasherize %>/:step  answers to a step: 200 with the next step,
+#                         422 with errors, 201 once saved
+class Api::<%= class_name %>Controller < <%= api_parent_class %>
+  include SchoolgirlUniform::Wizard
+
+  # Answers are kept in the schoolgirl_uniform_drafts table (encrypted) under
+  # the token clients send in the X-Wizard-Token header. Also: :cache, :redis.
+  wizard_storage :database, expires_in: 1.day
+
+  # Put your authentication here, as in your other API controllers.
+
+  private
+
+  def wizard_form_class
+    <%= class_name %>Form
+  end
+end

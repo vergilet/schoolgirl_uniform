@@ -28,8 +28,22 @@ RSpec.describe SchoolgirlUniform::Uniformable do
       expect(klass.new.step_title("two")).to eq("two")
     end
 
+    it "reads titles and descriptions from steps_details hashes" do
+      klass = Class.new do
+        include SchoolgirlUniform::Uniformable
+        steps %w[first second third]
+
+        def self.steps_details
+          { first: "Credentials", second: { title: "Personal" }, third: { title: "Contact", description: "Some info" } }
+        end
+      end
+      form = klass.new
+      expect(form.steps.map { |s| [form.step_title(s), form.step_description(s)] })
+        .to eq([["Credentials", nil], ["Personal", nil], ["Contact", "Some info"]])
+    end
+
     it "is inherited by subclasses" do
-      expect(Class.new(SurveyForm).defined_steps).to eq(%w[first second third])
+      expect(Class.new(SurveyForm).defined_steps).to eq(%w[first second contact_info])
     end
 
     it "requires at least one step" do
@@ -60,7 +74,7 @@ RSpec.describe SchoolgirlUniform::Uniformable do
     end
 
     it "does not advance past the last step" do
-      form = SurveyForm.new(step: "third", email: "a@b.c")
+      form = SurveyForm.new(step: "contact_info", email: "a@b.c")
       form.next_step
       expect(form).to be_last_step
     end
@@ -68,16 +82,16 @@ RSpec.describe SchoolgirlUniform::Uniformable do
 
   describe "#furthest_step and #step_reachable?" do
     it "stops at the first step that is not valid yet" do
-      form = SurveyForm.new(name: "Ann", step: "third")
+      form = SurveyForm.new(name: "Ann", step: "contact_info")
       expect(form.furthest_step).to eq("second")
       expect(form.step_reachable?("second")).to be(true)
-      expect(form.step_reachable?(:third)).to be(false)
+      expect(form.step_reachable?(:contact_info)).to be(false)
       expect(form.step_reachable?("unknown")).to be(false)
     end
 
     it "allows every step once all are valid, leaving the form untouched" do
       form = SurveyForm.new(name: "Ann", age: 20, email: "a@b.c", step: "second")
-      expect(form.furthest_step).to eq("third")
+      expect(form.furthest_step).to eq("contact_info")
       expect(form.current_step).to eq("second")
       expect(form.errors).to be_empty
     end
@@ -85,13 +99,13 @@ RSpec.describe SchoolgirlUniform::Uniformable do
 
   describe "#all_steps_valid?" do
     it "keeps the current step when every step is valid" do
-      form = SurveyForm.new(step: "third", name: "Ann", age: 20, email: "a@b.c")
+      form = SurveyForm.new(step: "contact_info", name: "Ann", age: 20, email: "a@b.c")
       expect(form.all_steps_valid?).to be(true)
-      expect(form.current_step).to eq("third")
+      expect(form.current_step).to eq("contact_info")
     end
 
     it "moves to the first invalid step with its errors" do
-      form = SurveyForm.new(step: "third", name: "Ann", age: 3, email: "a@b.c")
+      form = SurveyForm.new(step: "contact_info", name: "Ann", age: 3, email: "a@b.c")
       expect(form.all_steps_valid?).to be(false)
       expect(form.current_step).to eq("second")
       expect(form.errors[:age]).to be_present
@@ -99,7 +113,7 @@ RSpec.describe SchoolgirlUniform::Uniformable do
   end
 
   describe "#save_form!" do
-    let(:form) { SurveyForm.new(step: "third", name: "Ann", age: 20, email: "a@b.c") }
+    let(:form) { SurveyForm.new(step: "contact_info", name: "Ann", age: 20, email: "a@b.c") }
 
     it "saves and exposes the identifier" do
       expect(form.save_form!).to be(true)

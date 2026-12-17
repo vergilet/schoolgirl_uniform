@@ -39,6 +39,13 @@ ActiveRecord::Schema.define do
     t.integer :age
     t.string :email
   end
+
+  create_table :schoolgirl_uniform_drafts, force: true do |t|
+    t.string :key, null: false, index: { unique: true }
+    t.text :data, null: false
+    t.timestamps
+    t.index :updated_at
+  end
 end
 
 RSpec.configure do |config|
@@ -46,5 +53,9 @@ RSpec.configure do |config|
   config.disable_monkey_patching!
   config.expect_with(:rspec) { |c| c.syntax = :expect }
 
-  config.after { User.delete_all }
+  config.after do
+    User.delete_all
+    SchoolgirlUniform::Storage::Database::Draft.delete_all
+    HashStore.instance.clear
+  end
 end

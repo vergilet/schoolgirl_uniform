@@ -1,22 +1,42 @@
 # Changelog
 
-## Unreleased
+## 2.0.0
 
 ### Changed (breaking)
 - Wizards are now a concern: `class CatgirlsSurveyController < ApplicationController; include SchoolgirlUniform::Wizard; end`, so the app's layout, authentication and error handling apply. `SchoolgirlUniform::BaseController` remains for 1.x apps and is deprecated.
-- The step comes from the URL (`/catgirls_survey/:step`) instead of being stored in the session. A step opens once every step before it is valid. This fixes browser back/forward, several open tabs, and Turbo prefetching the old state-changing `previous` link on hover. The `previous` action and the hidden `step` field are no longer needed.
-- `/catgirls_survey` resumes at the furthest step the user may open instead of starting over.
+- The step comes from the URL (`/catgirls-survey/:step`) instead of being stored in the session. A step opens once every step before it is valid. This fixes browser back/forward, several open tabs, and Turbo prefetching the old state-changing `previous` link on hover. The `previous` action and the hidden `step` field are no longer needed.
+- `/catgirls-survey` resumes at the furthest step the user may open instead of starting over.
+- URLs use hyphens: generated routes set `path: 'catgirls-survey'`, and step names are dasherized (`contact_info` is `/contact-info`; the underscore form still works). Route helper names are unchanged.
 - Default views moved from `schoolgirl_uniform/base` to `schoolgirl_uniform/wizard`, and they no longer style `body`.
 - Deprecated, to be removed in 3.0: `BaseController`, `form_carrier`, `Carrier`, the `previous` route, `params[:identifier]` in `finish`, and overriding `initialize_form` or `paths`.
 
+### Added
+- Pluggable storage: keep answers in the session (default), `Rails.cache`, Redis, a database table (`rails generate schoolgirl_uniform:database_storage`) or a custom store, per controller with `wizard_storage` or app-wide with `SchoolgirlUniform.storage`. Non-session stores get encrypted, signed answers and the session only holds a token, so the 4 KB cookie limit no longer applies.
+- `wizard_step_partial(step)` to render step partials from another folder.
+- `step :name, title:, description: do ... end` declares a step with its own attributes and validations; only the current step's attributes are accepted when it is submitted. `steps %w[...]` still works.
+- `sensitive :password`: kept when resubmitted blank, so going back a step doesn't mean retyping a password, and left out of JSON responses.
+- JSON API: wizards answer JSON when asked (`Accept: application/json`) and in `ActionController::API` controllers, with an `X-Wizard-Token` header for non-session stores. See the "JSON API" wiki page.
+- `rails generate schoolgirl_uniform:install NAME --api` generates an API wizard: form, API controller, routes and the drafts table. It is the default in API-only apps.
+- Button labels and the generated finish page are translatable (`schoolgirl_uniform.back`, `.next`, `.submit`, `.finish.*`), with English defaults. The finish page links to `/` instead of starting the form again.
+- Step descriptions are shown in the default step indicator; `steps_details` may return `{ title:, description: }` hashes, as the wiki documented.
+
+### Changed
+- Styles moved from inline `<style>` tags into `app/assets/stylesheets/schoolgirl_uniform.css`, added by the generator. Rules are wrapped in `:where()` (zero specificity) so app styles always win, classes use the `su-` prefix, and colours are CSS variables. Before, app stylesheets could not override the inline rules, and generic classes such as `.form-group` collided with CSS frameworks.
+- The engine's default views are unstyled, and the generator copies them, so the markup lives in one place.
+- The generated example runs in any app: it no longer needs `User`, `PersonalDetail` and `ContactInfo` models (its `save!` is empty, with the multi-model version as a comment).
+- Requires Ruby >= 3.2 and Rails >= 7.1 (`actionpack`, `activemodel`, `railties` are now declared dependencies).
+- The test suite runs a real Rails app; CI moved from Travis to GitHub Actions.
+
 ### Security
-- Steps can no longer be skipped: the `step` param is ignored and the step is kept on the server.
+- Steps can no longer be skipped: the `step` param is ignored and a step only opens once every step before it is valid.
 - Every step is validated again before `save!`, so earlier answers cannot be changed to invalid values on the last step.
 - `SchoolgirlUniform::BaseController` always enables CSRF protection (`protect_from_forgery with: :exception`).
 - Generated `finish` reads the result from the session (`finished_identifier`) instead of `params[:identifier]`, so users cannot view other users' results by changing the URL.
 - Only record validation errors are shown to users when saving fails; other exceptions are raised (after rollback) instead of having their messages shown on the form.
 
 ### Fixed
+- Arrays and hashes submitted for an attribute were dropped; they are now accepted.
+- A hash identifier (e.g. `{ user_id:, contact_info_id: }`) reached `finish` as a query string; `finished_identifier` now returns the hash.
 - The gem failed to load once installed: `lib/schoolgirl_uniform.rb` required files by a path relative to the working directory.
 - Engine classes are now at Zeitwerk-compatible paths, so apps with `eager_load` (production) boot.
 - `BaseController` referenced a missing `BaseForm`; the form class is now inferred from the controller (`CatgirlsSurveyController` → `CatgirlsSurveyForm`) and can be overridden with `wizard_form_class`.
@@ -29,10 +49,6 @@
 - Step partials of namespaced controllers are looked up under `controller_path`.
 - Engine default views include `_form_errors`, and inline `<style>` tags carry the CSP nonce.
 - Generated form: custom validations no longer crash on blank values; records are saved with their own validations.
-
-### Changed
-- Requires Ruby >= 3.1 and Rails >= 7.1 (`actionpack`, `activemodel`, `railties` are now declared dependencies).
-- The test suite runs a real Rails app; CI moved from Travis to GitHub Actions.
 
 ## 1.0.1
 - Fix styles for wizard.

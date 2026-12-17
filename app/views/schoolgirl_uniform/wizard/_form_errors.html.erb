@@ -1,11 +1,9 @@
 <% if form.errors.any? %>
-  <div class="schoolgirl-uniform-errors">
+  <div class="su-errors" role="alert">
     <ul>
-      <% form.errors.full_messages.each do |message|%>
-        <li>
-          <span><%= message %> </span>
-        </li>
-      <%end%>
+      <% form.errors.full_messages.each do |message| %>
+        <li><%= message %></li>
+      <% end %>
     </ul>
   </div>
-<%end%>
+<% end %>

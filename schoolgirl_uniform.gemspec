@@ -14,14 +14,14 @@ Gem::Specification.new do |spec|
                        "Supports selectable per step validations without data persistence into db."
   spec.homepage      = "https://github.com/vergilet/schoolgirl_uniform"
   spec.license       = "MIT"
-  spec.required_ruby_version = ">= 3.1"
+  spec.required_ruby_version = ">= 3.2"
 
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/master/CHANGELOG.md"
   spec.metadata["bug_tracker_uri"] = "#{spec.homepage}/issues"
   spec.metadata["rubygems_mfa_required"] = "true"
 
-  spec.files = Dir["{app,lib}/**/*", "LICENSE.txt", "README.md", "CHANGELOG.md"]
+  spec.files = Dir["{app,config,lib}/**/*", "LICENSE.txt", "README.md", "CHANGELOG.md"]
   spec.require_paths = ["lib"]
 
   spec.add_dependency "actionpack", ">= 7.1", "< 9.0"
