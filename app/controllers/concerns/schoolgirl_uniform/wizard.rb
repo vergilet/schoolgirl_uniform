@@ -162,7 +162,8 @@ module SchoolgirlUniform
     def submit_wizard_step
       submitted = submitted_wizard_params
       @form.assign_attributes(submitted)
-      wizard_store.write(wizard_storage_key, stored_wizard_data.deep_merge(submitted))
+      @stored_wizard_data = stored_wizard_data.deep_merge(submitted)
+      wizard_store.write(wizard_storage_key, @stored_wizard_data)
 
       return render_invalid_wizard_step unless @form.valid?
       return advance_wizard unless @form.last_step?
@@ -245,9 +246,12 @@ module SchoolgirlUniform
       { action: :finish }
     end
 
+    # Read once per request.
     def stored_wizard_data
-      data = wizard_store.read(wizard_storage_key)
-      data.is_a?(Hash) ? data.stringify_keys : {}
+      @stored_wizard_data ||= begin
+        data = wizard_store.read(wizard_storage_key)
+        data.is_a?(Hash) ? data.stringify_keys : {}
+      end
     end
 
     def stored_wizard_attributes
