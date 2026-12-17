@@ -207,28 +207,20 @@ module SchoolgirlUniform
     end
 
     # Validates every step in order. On failure the form is moved to the first
-    # invalid step (with its errors) and false is returned.
+    # invalid step, with that step's errors, and false is returned.
     def all_steps_valid?
-      original_step = current_step
-      steps.each do |step_name|
-        self.step = step_name
-        return false unless valid?
-      end
-      self.step = original_step
-      true
+      invalid_step = first_invalid_step
+      return true unless invalid_step
+
+      self.step = invalid_step
+      valid? # fills in that step's errors
+      false
     end
 
     # The furthest step a user may open: the first step that is not valid yet,
-    # or the last step when every step is valid.
+    # or the last step when every step is valid. Leaves the form as it is.
     def furthest_step
-      original_step = step
-      steps.find do |step_name|
-        self.step = step_name
-        invalid?
-      end || steps.last
-    ensure
-      self.step = original_step
-      errors.clear
+      first_invalid_step || steps.last
     end
 
     # A step can be opened once every step before it is valid.
@@ -291,6 +283,16 @@ module SchoolgirlUniform
 
     private
 
+    # Each step is checked on a copy, so the form's step and errors stay as
+    # they are (ActiveModel gives a dup its own attributes and errors).
+    def first_invalid_step
+      steps.find do |step_name|
+        probe = dup
+        probe.step = step_name
+        probe.invalid?
+      end
+    end
+
     def shift_step(delta)
       idx = current_step_index
       return unless idx
@@ -303,9 +305,7 @@ module SchoolgirlUniform
       save!
     rescue ActiveModel::ValidationError => e
       merge_errors_from(e.model, e.message)
-    rescue StandardError => e
-      raise unless active_record_save_error?(e)
-
+    rescue *record_save_errors => e
       merge_errors_from(e.record, e.message)
     end
 
@@ -313,9 +313,10 @@ module SchoolgirlUniform
       defined?(ActiveRecord::Base) ? true : false
     end
 
-    def active_record_save_error?(error)
-      defined?(ActiveRecord::RecordInvalid) &&
-        (error.is_a?(ActiveRecord::RecordInvalid) || error.is_a?(ActiveRecord::RecordNotSaved))
+    # Errors of records saved with save!/create!. Empty without Active Record,
+    # which rescues nothing.
+    def record_save_errors
+      active_record? ? [ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved] : []
     end
 
     def merge_errors_from(record, fallback_message)
@@ -326,7 +327,8 @@ module SchoolgirlUniform
       end
 
       count_before = errors.size
-      record&.errors&.each { |error| errors.add(error.attribute, error.message) }
+      # import keeps each error's type (:taken) and options, not just its message.
+      record&.errors&.each { |error| errors.import(error) }
       errors.add(:base, fallback_message) if errors.size == count_before
     end
   end

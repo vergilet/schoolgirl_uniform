@@ -49,6 +49,12 @@ RSpec.describe "Wizard requests" do
     expect(User.count).to eq(1)
   end
 
+  it "loads the form only for the wizard's own actions" do
+    expect(SurveyForm).not_to receive(:new)
+    get "/survey/finish" # nothing finished yet: the app's finish redirects to the start
+    expect(last_response).to be_redirect
+  end
+
   it "re-renders an invalid step with 422 so Turbo shows the errors" do
     submit(:first, name: "")
     expect(last_response.status).to eq(422)

@@ -25,14 +25,7 @@ class <%= class_name %>Form
     attribute :device_type, :string
 
     validates :date_of_birth, presence: true
-    validate :adult
-
-    # Methods can live in their step too.
-    def adult
-      return if date_of_birth.blank? || date_of_birth <= 18.years.ago.to_date
-
-      errors.add(:date_of_birth, 'must show you are 18 or older')
-    end
+    validate :must_be_adult
   end
 
   step :third, title: 'Contact Information' do
@@ -64,5 +57,13 @@ class <%= class_name %>Form
   #     @identifier = user.id
   #   end
   def save!
+  end
+
+  private
+
+  def must_be_adult
+    return if date_of_birth.blank? || date_of_birth <= 18.years.ago.to_date
+
+    errors.add(:date_of_birth, 'must show you are 18 or older')
   end
 end

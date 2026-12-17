@@ -84,13 +84,7 @@ A wizard has three parts:
       attribute :gender,        :string
 
       validates :date_of_birth, presence: true
-      validate :adult
-
-      def adult
-        return if date_of_birth.blank? || date_of_birth <= 18.years.ago.to_date
-
-        errors.add(:date_of_birth, 'must show you are 18 or older')
-      end
+      validate :must_be_adult
     end
 
     step :third, title: 'Contact Information' do
@@ -99,9 +93,17 @@ A wizard has three parts:
 
       validates :email, presence: true
     end
+
+    private
+
+    def must_be_adult
+      return if date_of_birth.blank? || date_of_birth <= 18.years.ago.to_date
+
+      errors.add(:date_of_birth, 'must show you are 18 or older')
+    end
   end
   ```
-Steps are shown in the order they are declared. A step's validations only run on that step, and only the step's own fields are accepted when it is submitted. A step block is ordinary form code: methods, `with_options` and every Rails validation work in it.
+Steps are shown in the order they are declared. A step's validations (`validates`, `validate`, `with_options` and every other validation macro) only run on that step, and only the step's own fields are accepted when it is submitted. Methods belong to the whole form, not to a step, so define them as usual, under `private`.
 
 Mark passwords and similar fields `sensitive`. When such a field is submitted blank, its stored value is kept, so users who go back a step don't have to retype it, and it is left out of JSON responses. In views, render it with `password_field`, which is always empty.
 

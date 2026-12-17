@@ -135,6 +135,28 @@ RSpec.describe SchoolgirlUniform::Uniformable do
     end
   end
 
+  describe "#furthest_step and #all_steps_valid? leave the form as it is" do
+    it "keeps the form's step and errors when finding the furthest step" do
+      form = SurveyForm.new(name: "Ann", step: "contact_info")
+      form.errors.add(:email, :taken)
+
+      expect(form.furthest_step).to eq("second")
+      expect(form.step).to eq("contact_info")
+      expect(form.errors.details).to eq(email: [{ error: :taken }])
+    end
+
+    it "only moves the form when a step is invalid" do
+      valid = SurveyForm.new(name: "Ann", age: 30, email: "a@b.c", step: "second")
+      expect(valid.all_steps_valid?).to be(true)
+      expect(valid.step).to eq("second")
+
+      invalid = SurveyForm.new(name: "Ann", step: "contact_info")
+      expect(invalid.all_steps_valid?).to be(false)
+      expect(invalid.step).to eq("second")
+      expect(invalid.errors.attribute_names).to eq([:age])
+    end
+  end
+
   describe "#furthest_step and #step_reachable?" do
     it "stops at the first step that is not valid yet" do
       form = SurveyForm.new(name: "Ann", step: "contact_info")

@@ -21,7 +21,7 @@ module SchoolgirlUniform
 
     included do
       class_attribute :wizard_storage_config, instance_accessor: false
-      before_action :load_wizard_form
+      before_action :load_wizard_form, only: %i[show current]
       if respond_to?(:helper_method)
         helper_method :wizard_step_path, :wizard_previous_step_path, :wizard_param_key, :wizard_step_partial
       end

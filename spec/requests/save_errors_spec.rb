@@ -41,6 +41,12 @@ RSpec.describe "Errors raised while saving" do
     expect(json).to include("step" => "account", "fields" => ["email"],
                             "errors" => { "email" => ["has already been taken"] })
   end
+
+  it "keeps the type of a record's errors on the form" do
+    form = SignupForm.new(email: "taken@example.com", age: 30)
+    expect(form.save_form!).to be(false)
+    expect(form.errors.of_kind?(:email, :taken)).to be(true)
+  end
 end
 
 RSpec.describe SchoolgirlUniform::Uniformable, "#first_step_with_errors" do
