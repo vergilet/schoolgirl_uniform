@@ -223,15 +223,16 @@ The form class is inferred from the controller name (`CatgirlsSurveyController` 
 Button labels and the generated finish page's texts come from I18n. Override them in your locale files:
 
 ```yaml
-de:
+# config/locales/uk.yml
+uk:
   schoolgirl_uniform:
-    back: "Zurück"
-    next: "Weiter"
-    submit: "Absenden"
+    back: "Назад"
+    next: "Далі"
+    submit: "Надіслати"
     finish:
-      title: "Danke!"
-      body: "Deine Antworten wurden gesendet."
-      home: "Zur Startseite"
+      title: "Дякуємо!"
+      body: "Ваші відповіді надіслано."
+      home: "На головну"
 ```
 
 <br>
