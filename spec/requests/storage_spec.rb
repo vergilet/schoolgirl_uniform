@@ -17,15 +17,18 @@ RSpec.describe "Wizard storage" do
     def submit(step, attrs) = post("/database-survey/#{step}", database_survey_form: attrs)
 
     it "keeps answers in the table and deletes them once saved" do
-      submit(:first, name: "Ann")
+      # Encrypted data is Base64, which has no spaces, so a name with a space
+      # can't appear in it by chance (a bare "Ann" once did).
+      submit(:first, name: "Ann Smith")
       expect(drafts.count).to eq(1)
-      expect(drafts.last.data).not_to include("Ann")
+      expect(drafts.last.data).to match(/\A[A-Za-z0-9+\/=-]+\z/)
+      expect(drafts.last.data).not_to include("Ann Smith")
 
       submit(:second, age: 20)
       submit(:contact_info, email: "ann@example.com")
       expect(URI(last_response.location).path).to eq("/database-survey/finish")
       expect(drafts.count).to eq(0)
-      expect(User.last.attributes).to include("name" => "Ann", "age" => 20)
+      expect(User.last.attributes).to include("name" => "Ann Smith", "age" => 20)
     end
 
     it "starts again when the draft has expired" do
