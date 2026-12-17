@@ -1,0 +1,4 @@
+<%# The snippets from the wiki page "Array, Hash and other custom types" %>
+<%= form.collection_check_boxes :tags, %w[ruby rails hotwire], :itself, :itself %>
+<%= select_tag "#{form.object_name}[settings][theme]",
+               options_for_select(%w[light dark], form.object.settings&.dig("theme")) %>

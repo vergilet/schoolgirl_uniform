@@ -1,113 +1,87 @@
 class <%= class_name %>Form
   include SchoolgirlUniform::Uniformable
 
-  attribute :username, :string
-  attribute :password, :string
+  # Each step declares its fields and validations. Only a step's own fields
+  # are accepted when it is submitted. Steps are shown in this order.
+  step :first, title: 'Credentials' do
+    attribute :username, :string
+    attribute :password, :string
+    sensitive :password # blank keeps the stored value; left out of JSON responses
 
-  attribute :date_of_birth, :date
-  attribute :gender, :string
-  attribute :favourite_color, :string
-  attribute :device_type, :string
-
-  attribute :email, :string
-  attribute :phone_number, :string
-  attribute :country, :string
-  attribute :city, :string
-  attribute :address_field_1, :string
-  attribute :address_field_2, :string
-  attribute :zip_code, :string
-
-  steps %w[first second third]
-
-  def self.steps_details
-    {
-      first: 'Credentials',
-      second: 'Personal Details',
-      third: 'Contact Information'
-    }
+    validates :username, presence: true, length: 3..10
+    validate :custom_username_validation
+    validates :password, length: { minimum: 3 }
   end
 
-  attr_reader :identifier
+  step :second, title: 'Personal Details' do
+    attribute :date_of_birth, :date
+    attribute :gender, :string
+    attribute :favourite_color, :string
+    attribute :device_type, :string
 
-  with_options if: :first? do |step|
-    step.validates :username, presence: true, length: 3..10
-    step.validate :custom_username_validation
-    step.validates :password, length: { minimum: 3 }
+    validates :date_of_birth, presence: true
+    validate :custom_date_of_birth_validation
   end
 
-  with_options if: :second? do |step|
-    step.validates :date_of_birth, presence: true
-    step.validate :custom_date_of_birth_validation
-  end
+  step :third, title: 'Contact Information' do
+    attribute :email, :string
+    attribute :phone_number, :string
+    attribute :country, :string
+    attribute :city, :string
+    attribute :address_field_1, :string
+    attribute :address_field_2, :string
+    attribute :zip_code, :string
 
-  with_options if: :third? do |step|
-    step.validates :email, presence: true
-    step.validate :custom_email_validation
-
-    step.validates :phone_number, presence: true
-    step.validate :custom_phone_validation
+    validates :email, presence: true
+    validate :custom_email_validation
+    validates :phone_number, presence: true
+    validate :custom_phone_validation
   end
 
   def custom_username_validation
-    errors.add(:username, "#{username} is already taken, enter uniq username") if User.where(username: username).exists?
+    return if username.blank?
+
     errors.add(:username, 'cannot contain "@"') if username.include?('@')
     errors.add(:username, 'cannot contain "#"') if username.include?('#')
     errors.add(:username, 'cannot contain "?"') if username.include?('?')
   end
 
   def custom_date_of_birth_validation
-    begin
-      date = Date.parse(date_of_birth.to_s)
-      if date > Date.today - 18.years
-        errors.add(:date_of_birth, 'You need to be 18 year old or older to participate in this survey.')
-      end
-    rescue => e
-      errors.add(:date_of_birth, 'Please enter a valid date in the format: DD.MM.YYYY')
+    return if date_of_birth.blank?
+
+    if date_of_birth > Date.today - 18.years
+      errors.add(:date_of_birth, 'You need to be 18 year old or older to participate in this survey.')
     end
   end
 
   def custom_email_validation
+    return if email.blank?
+
     errors.add(:email, 'should contain "@"')      if email.exclude?('@')
     errors.add(:email, 'should not contain ".."') if email.include?('..')
   end
 
   def custom_phone_validation
+    return if phone_number.blank?
+
     errors.add(:phone_number, 'should be min 3 symbols') if phone_number.size < 3
     errors.add(:phone_number, 'should be max 14 symbols') if phone_number.size > 14
   end
 
-
+  # Called once every step is valid, inside a transaction. Build and save
+  # your records here, and set @identifier to read them back in the
+  # controller's #finish. A failing save! (or errors added to the form here)
+  # rolls everything back and shows the errors. For example:
+  #
+  #   def save!
+  #     user = User.create!(username: username, password: password)
+  #     user.create_personal_detail!(date_of_birth: date_of_birth, gender: gender,
+  #                                  favourite_color: favourite_color, device_type: device_type)
+  #     user.create_contact_info!(email: email, phone_number: phone_number, country: country,
+  #                               city: city, address_field_1: address_field_1,
+  #                               address_field_2: address_field_2, zip_code: zip_code)
+  #     @identifier = user.id
+  #   end
   def save!
-    user.save!(validate: false)
-    personal_detail.save!(validate: false)
-    contact_info.save!(validate: false)
-    @identifier = user.id
-  end
-
-  private
-
-  def user
-    @user ||= User.new(username: username, password: password)
-  end
-
-  def personal_detail
-    user.build_personal_detail(
-      date_of_birth: date_of_birth,
-      gender: gender,
-      favourite_color: favourite_color,
-      device_type: device_type
-    )
-  end
-
-  def contact_info
-    user.build_contact_info(
-      email: email,
-      phone_number: phone_number,
-      country: country,
-      city: city,
-      address_field_1: address_field_1,
-      address_field_2: address_field_2,
-      zip_code: zip_code
-    )
   end
 end

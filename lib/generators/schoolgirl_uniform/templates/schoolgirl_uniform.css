@@ -1,0 +1,143 @@
+/*
+ * Styles for schoolgirl_uniform wizards. Every rule is wrapped in :where(),
+ * so it has zero specificity: any rule in your own stylesheets wins.
+ * Change the variables below, override single rules, or delete this file.
+ */
+:where(.su-wizard) {
+  --su-accent: #007bff;
+  --su-accent-hover: #0056b3;
+  --su-active: #58aaca;
+  --su-passed: #4caf50;
+  --su-error: #d32f2f;
+  --su-error-background: #ffebeb;
+  --su-border: #dddddd;
+  --su-muted: #6c757d;
+  --su-background: #ffffff;
+  --su-radius: 6px;
+
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 600px;
+  margin: 20px auto;
+  padding: 30px;
+  background: var(--su-background);
+  border-radius: 8px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+}
+
+:where(.su-wizard) :where(.su-steps) {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 30px;
+  padding: 0 0 15px;
+  list-style: none;
+  border-bottom: 1px solid var(--su-border);
+}
+
+:where(.su-wizard) :where(.su-steps__step) {
+  flex: 1;
+  padding: 8px 15px;
+  border: 1px solid var(--su-border);
+  border-radius: 20px;
+  color: var(--su-muted);
+  font-size: 0.9em;
+  text-align: center;
+}
+
+:where(.su-wizard) :where(.su-steps__description) {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+
+:where(.su-wizard) :where(.su-steps__step--passed) {
+  background: var(--su-passed);
+  border-color: var(--su-passed);
+  color: #fff;
+}
+
+:where(.su-wizard) :where(.su-steps__step--active) {
+  background: var(--su-active);
+  border: 2px dashed var(--su-active);
+  color: #fff;
+}
+
+:where(.su-wizard) :where(.su-errors) {
+  margin-bottom: 20px;
+  padding: 10px;
+  border: 1px solid var(--su-error);
+  border-radius: var(--su-radius);
+  background: var(--su-error-background);
+  color: var(--su-error);
+}
+
+:where(.su-wizard) :where(.su-errors ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.su-wizard) :where(.su-step-content) {
+  padding: 25px;
+  border: 1px solid var(--su-border);
+  border-radius: var(--su-radius);
+}
+
+:where(.su-wizard) :where(.su-field) {
+  margin-bottom: 20px;
+}
+
+:where(.su-wizard) :where(.su-field label) {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: bold;
+}
+
+:where(.su-wizard) :where(.su-field input, .su-field select) {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--su-border);
+  border-radius: 4px;
+  font-size: 1em;
+}
+
+:where(.su-wizard) :where(.field_with_errors input, .field_with_errors select) {
+  border-color: var(--su-error);
+}
+
+:where(.su-wizard) :where(.su-navigation) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 25px;
+}
+
+:where(.su-wizard) :where(.su-button) {
+  padding: 12px 25px;
+  border: none;
+  border-radius: 5px;
+  color: #fff;
+  font-size: 1em;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+:where(.su-wizard) :where(.su-button--primary) {
+  background: var(--su-accent);
+}
+
+:where(.su-wizard) :where(.su-button--primary:hover) {
+  background: var(--su-accent-hover);
+}
+
+:where(.su-wizard) :where(.su-button--secondary) {
+  background: var(--su-muted);
+}
+
+:where(.su-wizard) :where(.su-result) {
+  padding: 25px;
+  border: 1px solid var(--su-passed);
+  border-radius: var(--su-radius);
+}

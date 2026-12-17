@@ -1,9 +1,9 @@
-<div class="form-group">
+<div class="su-field">
   <%= form.label :username %>
   <%= form.text_field :username %>
 </div>
 
-<div class="form-group">
+<div class="su-field">
   <%= form.label :password %>
-  <%= form.password_field :password %>
+  <%= form.password_field :password, placeholder: ('Leave blank to keep it' if form.object.password.present?) %>
 </div>

@@ -1,0 +1,21 @@
+<div class="su-wizard">
+  <%= render 'wizard', form: @form %>
+
+  <%= form_for @form, as: wizard_param_key, url: wizard_step_path(@form.current_step), html: { id: wizard_param_key, class: 'su-form' } do |f| %>
+    <%= render 'form_errors', form: @form %>
+
+    <div class="su-step-content">
+      <%= render wizard_step_partial(@form.current_step), form: f %>
+    </div>
+
+    <div class="su-navigation">
+      <% if (previous_path = wizard_previous_step_path) %>
+        <%= link_to t('schoolgirl_uniform.back'), previous_path, class: 'su-button su-button--secondary' %>
+      <% else %>
+        <span></span>
+      <% end %>
+
+      <%= f.submit(t(@form.last_step? ? 'schoolgirl_uniform.submit' : 'schoolgirl_uniform.next'), class: 'su-button su-button--primary') %>
+    </div>
+  <% end %>
+</div>

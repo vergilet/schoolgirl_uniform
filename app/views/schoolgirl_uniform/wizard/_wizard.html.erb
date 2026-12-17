@@ -1,0 +1,11 @@
+<ol class="su-steps">
+  <% form.steps.each_with_index do |step, index| %>
+    <% state = if index < form.current_step_index then 'passed' elsif index == form.current_step_index then 'active' end %>
+    <li class="su-steps__step <%= "su-steps__step--#{state}" if state %>" <%= 'aria-current="step"'.html_safe if state == 'active' %>>
+      <span class="su-steps__title"><%= form.step_title(step) %></span>
+      <% if (description = form.step_description(step)).present? %>
+        <span class="su-steps__description"><%= description %></span>
+      <% end %>
+    </li>
+  <% end %>
+</ol>

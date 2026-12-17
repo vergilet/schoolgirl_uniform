@@ -1,19 +1,19 @@
-<div class="form-group">
+<div class="su-field">
   <%= form.label :date_of_birth %>
   <%= form.date_field :date_of_birth %>
 </div>
 
-<div class="form-group">
+<div class="su-field">
   <%= form.label :gender %>
   <%= form.select :gender, [:male, :female, :else], prompt: 'Select Gender' %>
 </div>
 
-<div class="form-group">
+<div class="su-field">
   <%= form.label :favourite_color %>
   <%= form.select :favourite_color, [:red, :green , :blue], prompt: 'Select Color' %>
 </div>
 
-<div class="form-group">
+<div class="su-field">
   <%= form.label :device_type %>
   <%= form.select :device_type, [:android, :ios, :other], prompt: 'Select Device' %>
 </div>
