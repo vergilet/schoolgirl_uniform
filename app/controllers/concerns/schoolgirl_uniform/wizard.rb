@@ -122,7 +122,8 @@ module SchoolgirlUniform
 
     def wizard_store
       @wizard_store ||= begin
-        type, options = self.class.wizard_storage_config || [SchoolgirlUniform.storage, SchoolgirlUniform.storage_options]
+        default_config = [SchoolgirlUniform.storage, SchoolgirlUniform.storage_options]
+        type, options = self.class.wizard_storage_config || default_config
         store = SchoolgirlUniform::Storage.build(type, options, session: session)
         if wizard_session_store?(store) && session.respond_to?(:enabled?) && !session.enabled?
           raise ArgumentError, "#{self.class.name} has no session, so it cannot keep answers in it. " \
@@ -215,25 +216,29 @@ module SchoolgirlUniform
     # The state an API client needs to render the current step. Sensitive
     # attributes are left out. Override to add your own fields.
     def wizard_json_state
-      errors = @form.errors.to_hash
-      messages = @form.errors.full_messages
-      furthest_index = @form.steps.index(@form.furthest_step)
       index = @form.current_step_index
 
       {
         token: (wizard_token unless wizard_session_store?),
         step: @form.current_step,
-        steps: @form.steps.each_with_index.map do |step, step_index|
-          { name: step, title: @form.step_title(step), description: @form.step_description(step),
-            path: wizard_step_path(step), reachable: step_index <= furthest_index }
-        end,
+        steps: wizard_json_steps,
         previous_step: (@form.steps[index - 1] if index.positive?),
         next_step: @form.steps[index + 1],
         fields: @form.class.attributes_for_step(@form.current_step),
         attributes: @form.attributes.except("step", *@form.class.sensitive_attribute_names),
-        errors: errors,
-        error_messages: messages
+        errors: @form.errors.to_hash,
+        error_messages: @form.errors.full_messages
       }
+    end
+
+    # Every step, with what a client needs to show a step indicator.
+    def wizard_json_steps
+      furthest_index = @form.steps.index(@form.furthest_step)
+
+      @form.steps.each_with_index.map do |step, step_index|
+        { name: step, title: @form.step_title(step), description: @form.step_description(step),
+          path: wizard_step_path(step), reachable: step_index <= furthest_index }
+      end
     end
 
     def finish_wizard
