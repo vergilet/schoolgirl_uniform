@@ -166,8 +166,12 @@ module SchoolgirlUniform
       end
     end
 
-    # Set this inside #save! to pass a result (e.g. a record id) to the finish page.
-    attr_reader :identifier
+    # Set in #save! to pass a result to the finish page, where the controller
+    # reads it with finished_identifier:
+    #
+    #   self.identifier = user                     # passed as its id
+    #   self.identifier = { user: user, plan: 3 }  # records in it as ids too
+    attr_accessor :identifier
 
     def save!
       raise NotImplementedError, "#{self.class.name} must implement #save!"

@@ -7,6 +7,11 @@ require "schoolgirl_uniform/storage"
 # SchoolgirlUniform::Wizard and SchoolgirlUniform::Uniformable live under app/
 # and are autoloaded by the host application through the engine.
 module SchoolgirlUniform
+  # Raised by finished_identifier when the wizard was finished but the form's
+  # #save! set no identifier.
+  class IdentifierNotSet < StandardError
+  end
+
   class << self
     # Default storage for every wizard, e.g. in config/initializers/schoolgirl_uniform.rb:
     #

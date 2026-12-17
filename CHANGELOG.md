@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 3.2.0
+
+### Added
+- `self.identifier = user` in `save!`: a misspelt `self.identifer =` raises `NoMethodError`, where a misspelt `@identifer =` went unnoticed. A record is passed as its id, also inside a hash or array (`{ user: user }`), which before put the whole record in the session. `@identifier =` still works.
+- `finished_identifier` raises `SchoolgirlUniform::IdentifierNotSet` when the wizard was finished but `save!` set no identifier. Before, it returned nil, and the finish page usually sent the user back to the first step. It still returns nil for someone who hasn't finished the wizard, and finish pages that don't call it are not affected.
 
 ### Changed
 - Internal tidying, no change in behaviour: the step list of the JSON state is built by `wizard_json_steps` (overridable like `wizard_json_state`), and the purge's lifetime lookup is split in two.

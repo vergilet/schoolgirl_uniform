@@ -14,7 +14,6 @@ class SurveyForm
   validates :email, presence: true, if: :contact_info?
 
   def save!
-    user = User.create!(name: name, age: age, email: email)
-    @identifier = user.id
+    self.identifier = User.create!(name: name, age: age, email: email)
   end
 end
