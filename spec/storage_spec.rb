@@ -101,9 +101,12 @@ RSpec.describe SchoolgirlUniform::Storage do
     let(:store) { described_class.new(inner) }
 
     it "round-trips answers while the inner store only sees ciphertext" do
-      store.write("k", { "name" => "Ann", "password" => "secret" })
-      expect(store.read("k")).to eq("name" => "Ann", "password" => "secret")
-      expect(inner.read("k")).to be_a(String).and(satisfy { |raw| !raw.include?("secret") && !raw.include?("Ann") })
+      # Values with spaces: the encrypted string is Base64, which has none, so
+      # they can't appear in it by chance.
+      store.write("k", { "name" => "Ann Smith", "password" => "top secret" })
+      expect(store.read("k")).to eq("name" => "Ann Smith", "password" => "top secret")
+      expect(inner.read("k")).to match(/\A[A-Za-z0-9+\/=-]+\z/)
+        .and(satisfy { |raw| !raw.include?("top secret") && !raw.include?("Ann Smith") })
     end
 
     it "treats tampered or foreign values as missing" do
