@@ -13,6 +13,13 @@ module SchoolgirlUniform
       class_option :api, type: :boolean,
                          desc: "Generate a JSON API wizard (no views) at /api/NAME"
 
+      def check_name
+        return if class_path.empty?
+
+        raise Thor::Error, "schoolgirl_uniform:install takes a plain name such as CatgirlsSurvey, not " \
+                           "#{class_name}: namespaced wizards aren't generated. Use --api for an API wizard."
+      end
+
       def create_form
         template "forms/template_form.rb.erb", "app/forms/#{file_name}_form.rb"
       end

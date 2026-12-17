@@ -3,6 +3,11 @@ class CustomStoreSurveyController < SurveyController
 
   private
 
-  def wizard_form_class = SurveyForm
-  def wizard_step_partial(step) = "survey/steps/#{step}"
+  def wizard_form_class
+    SurveyForm
+  end
+
+  def wizard_step_partial(step)
+    "survey/steps/#{step}"
+  end
 end

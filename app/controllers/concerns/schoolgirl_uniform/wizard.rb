@@ -162,7 +162,9 @@ module SchoolgirlUniform
     def submit_wizard_step
       submitted = submitted_wizard_params
       @form.assign_attributes(submitted)
-      @stored_wizard_data = stored_wizard_data.deep_merge(submitted)
+      # Each submitted field replaces its stored value as a whole, so keys removed
+      # from a hash field are gone (deep_merge would keep them).
+      @stored_wizard_data = stored_wizard_data.merge(submitted)
       wizard_store.write(wizard_storage_key, @stored_wizard_data)
 
       return render_invalid_wizard_step unless @form.valid?

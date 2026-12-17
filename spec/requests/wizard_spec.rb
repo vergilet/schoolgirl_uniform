@@ -5,7 +5,9 @@ require "spec_helper"
 RSpec.describe "Wizard requests" do
   include Rack::Test::Methods
 
-  def app = Rails.application
+  def app
+    Rails.application
+  end
 
   def submit(step, attrs = {})
     post "/survey/#{step}", survey_form: attrs

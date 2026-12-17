@@ -5,9 +5,13 @@ require "spec_helper"
 RSpec.describe "Wizard with per-step fields (HTML)" do
   include Rack::Test::Methods
 
-  def app = Rails.application
+  def app
+    Rails.application
+  end
 
-  def submit(step, attrs) = post("/profile/#{step}", profile_form: attrs)
+  def submit(step, attrs)
+    post("/profile/#{step}", profile_form: attrs)
+  end
 
   before { ProfileForm.last_saved = nil }
 
@@ -47,6 +51,16 @@ RSpec.describe "Wizard with per-step fields (HTML)" do
 
     submit(:interests, tags: %w[ruby rails], settings: { theme: "dark" })
     expect(ProfileForm.last_saved).to include("tags" => %w[ruby rails], "settings" => { "theme" => "dark" })
+  end
+
+  it "replaces a hash field as a whole, so removed keys are gone" do
+    submit(:account, username: "ann", password: "secret")
+    submit(:interests, settings: { theme: "dark", lang: "en" }) # no tags: invalid, answers are kept
+    submit(:interests, settings: { theme: "light" })            # still no tags; lang removed
+    expect(last_response.status).to eq(422)
+
+    submit(:interests, tags: %w[ruby]) # settings come from the stored answers
+    expect(ProfileForm.last_saved["settings"]).to eq("theme" => "light")
   end
 
   it "translates the buttons" do

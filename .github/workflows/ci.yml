@@ -17,8 +17,14 @@ jobs:
       matrix:
         ruby: ["3.2", "3.3", "3.4", "4.0"]
         rails: ["7.1", "7.2", "8.0", "8.1"]
+    services:
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     env:
       RAILS_VERSION: ${{ matrix.rails }}
+      REDIS_URL: redis://localhost:6379/15
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1

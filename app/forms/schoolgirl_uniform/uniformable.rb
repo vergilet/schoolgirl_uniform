@@ -4,46 +4,16 @@ module SchoolgirlUniform
   module Uniformable
     extend ActiveSupport::Concern
 
-    included do
-      include ActiveModel::Model
-      include ActiveModel::Attributes
+    # Included before this module's class methods, so its `attribute` and
+    # `validate` below run first and can scope them to a step.
+    include ActiveModel::Model
+    include ActiveModel::Attributes
 
+    included do
       class_attribute :_step_details, instance_accessor: false, default: {}
       class_attribute :_step_attributes, instance_accessor: false, default: {}
       class_attribute :_sensitive_attributes, instance_accessor: false, default: []
-    end
-
-    # Evaluates a `step` block: attributes declared in it belong to the step,
-    # and its validations only run on that step.
-    class StepBuilder
-      def initialize(form_class, step_name)
-        @form_class = form_class
-        @step_name = step_name
-      end
-
-      def attribute(name, *args, **options)
-        @form_class.attribute(name, *args, **options)
-        declared = @form_class._step_attributes
-        @form_class._step_attributes = declared.merge(@step_name => [*declared[@step_name], name.to_s].uniq)
-      end
-
-      def validates(*args, **options)
-        @form_class.validates(*args, **on_this_step(options))
-      end
-
-      def validate(*args, **options, &block)
-        @form_class.validate(*args, **on_this_step(options), &block)
-      end
-
-      def sensitive(*names)
-        @form_class.sensitive(*names)
-      end
-
-      private
-
-      def on_this_step(options)
-        options.merge(if: [:"#{@step_name}?", *Array(options[:if])])
-      end
+      class_attribute :_step_predicates, instance_accessor: false, default: []
     end
 
     class_methods do
@@ -69,12 +39,43 @@ module SchoolgirlUniform
       # Only the attributes declared in a step are accepted when it is submitted.
       # title: and description: are the texts used when no translation exists
       # (see step_title).
+      #
+      # The block runs in the form class, so anything a form can contain works
+      # in it: methods, with_options, and every validation macro. Attributes and
+      # validations declared in it belong to the step.
       def step(step_name, title: nil, description: nil, &block)
         step_name = step_name.to_s
         register_step(step_name)
         details = { title: title, description: description }.compact
         self._step_details = _step_details.merge(step_name => details) if details.any?
-        StepBuilder.new(self, step_name).instance_eval(&block) if block
+        return unless block
+
+        outer_step = @declaring_step
+        @declaring_step = step_name
+        class_exec(&block)
+      ensure
+        @declaring_step = outer_step if block
+      end
+
+      # Inside a `step` block, the attribute belongs to that step.
+      def attribute(name, *args, **options)
+        super.tap do
+          if @declaring_step
+            declared = _step_attributes
+            self._step_attributes = declared.merge(@declaring_step => [*declared[@declaring_step], name.to_s].uniq)
+          end
+        end
+      end
+
+      # Every validation macro (validates, validates_with, validates_*_of,
+      # validate) ends here. Inside a `step` block, it only runs on that step,
+      # in addition to its own if: conditions.
+      def validate(*args, &block)
+        return super unless @declaring_step
+
+        options = args.extract_options!
+        options[:if] = [:"#{@declaring_step}?", *Array(options[:if])]
+        super(*args, options, &block)
       end
 
       # Attributes that keep their stored value when resubmitted blank (e.g.
@@ -149,11 +150,19 @@ module SchoolgirlUniform
       end
 
       def register_step(step_name)
+        predicate = :"#{step_name}?"
+        unless _step_predicates.include?(predicate)
+          if method_defined?(predicate) || private_method_defined?(predicate)
+            raise ArgumentError, "#{name || 'This form'} can't have a step named #{step_name.inspect}: " \
+                                 "its check, #{predicate}, is already a method. Choose another name."
+          end
+
+          define_method(predicate) { current_step == step_name }
+          self._step_predicates = [*_step_predicates, predicate]
+        end
+
         @defined_steps = [*defined_steps, step_name].uniq.freeze
         attribute :step, :string, default: @defined_steps.first
-
-        helper_method_name = "#{step_name}?"
-        define_method(helper_method_name) { current_step == step_name } unless method_defined?(helper_method_name)
       end
     end
 
@@ -168,20 +177,33 @@ module SchoolgirlUniform
     # copied onto the form and roll the transaction back; so does adding errors
     # to the form inside #save!. Any other exception propagates (after rollback),
     # so bugs reach your error tracker instead of being shown to the user.
+    #
+    # On failure the form moves to the first step that has a field with an
+    # error (see #first_step_with_errors), so the user can correct it there.
     def save_form!
-      raise "ActiveRecord is required to save a SchoolgirlUniform form" unless defined?(ActiveRecord::Base)
-
-      ActiveRecord::Base.transaction do
-        save!
-        raise ActiveRecord::Rollback if errors.any?
-      rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotSaved => e
-        merge_errors_from(e.record, e.message)
-        raise ActiveRecord::Rollback
-      rescue ActiveModel::ValidationError => e
-        merge_errors_from(e.model, e.message)
-        raise ActiveRecord::Rollback
+      if active_record?
+        ActiveRecord::Base.transaction do
+          save_collecting_errors!
+          raise ActiveRecord::Rollback if errors.any?
+        end
+      else
+        save_collecting_errors! # Without Active Record, #save! saves however it likes.
       end
-      errors.empty?
+      return true if errors.empty?
+
+      self.step = first_step_with_errors || current_step
+      false
+    end
+
+    # The first step whose own fields have errors. Errors of associated records
+    # (contact_info.email) count for the field of the same name (email). nil
+    # when no step declares its fields (forms using `steps %w[...]`) or the
+    # errors are on fields no step has, such as :base.
+    def first_step_with_errors
+      return if self.class._step_attributes.empty?
+
+      error_fields = errors.attribute_names.map { |name| name.to_s.split(".").last }
+      steps.find { |step_name| self.class.attributes_for_step(step_name).intersect?(error_fields) }
     end
 
     # Validates every step in order. On failure the form is moved to the first
@@ -219,13 +241,21 @@ module SchoolgirlUniform
       steps.include?(step) ? step : steps.first
     end
 
+    # Deprecated: moves the form to the next step if the current one is valid.
+    # Use steps[current_step_index + 1] for the next step's name.
     def next_step
+      SchoolgirlUniform.deprecator.warn("#{self.class.name}#next_step is deprecated and will be removed in 4.0. " \
+                                        "Use form.steps[form.current_step_index + 1] for the next step's name.")
       return if last_step? || !valid?
 
       shift_step(1)
     end
 
+    # Deprecated: moves the form to the previous step.
+    # Use steps[current_step_index - 1] for the previous step's name.
     def previous_step
+      SchoolgirlUniform.deprecator.warn("#{self.class.name}#previous_step is deprecated and will be removed in 4.0. " \
+                                        "Use form.steps[form.current_step_index - 1] for the previous step's name.")
       return if first_step?
 
       shift_step(-1)
@@ -269,7 +299,32 @@ module SchoolgirlUniform
       self.step = steps[new_index] if new_index >= 0 && new_index < steps.length
     end
 
+    def save_collecting_errors!
+      save!
+    rescue ActiveModel::ValidationError => e
+      merge_errors_from(e.model, e.message)
+    rescue StandardError => e
+      raise unless active_record_save_error?(e)
+
+      merge_errors_from(e.record, e.message)
+    end
+
+    def active_record?
+      defined?(ActiveRecord::Base) ? true : false
+    end
+
+    def active_record_save_error?(error)
+      defined?(ActiveRecord::RecordInvalid) &&
+        (error.is_a?(ActiveRecord::RecordInvalid) || error.is_a?(ActiveRecord::RecordNotSaved))
+    end
+
     def merge_errors_from(record, fallback_message)
+      # The form itself (e.g. save! called validate!): its errors are already here.
+      if record.equal?(self)
+        errors.add(:base, fallback_message) if errors.empty?
+        return
+      end
+
       count_before = errors.size
       record&.errors&.each { |error| errors.add(error.attribute, error.message) }
       errors.add(:base, fallback_message) if errors.size == count_before

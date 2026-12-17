@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.1.0
+
+### Added
+- When saving fails on a field of an earlier step (e.g. `create_contact_info!` raises because the email is taken), the user is taken to that step, with the error shown. API clients get that step in the `422`. Errors of associated records (`contact_info.email`) count for the field of the same name.
+- `SchoolgirlUniform.purge_expired_drafts` and `bin/rails schoolgirl_uniform:purge_drafts` delete expired drafts of the `:database` store. They use the longest `expires_in` your wizards are configured with, so no wizard loses answers it would still read. The `database_storage` generator says how to schedule it.
+- A `step` block is now ordinary form code: methods defined in it belong to the form, and `with_options` and every validation macro (`validates_with`, `validates_presence_of`, ...) are scoped to the step.
+- Active Record is optional: without it, `save!` runs without a transaction.
+
+### Fixed
+- A hash field resubmitted without some of its keys kept the old keys in the stored answers.
+- The Redis store failed to write with `expires_in: nil`.
+- A step whose name matched an existing method (`present`, `blank`, ...) ran its validations on every step. Such names now raise an error.
+- `save!` raising `ActiveModel::ValidationError` for the form itself never returned.
+- `schoolgirl_uniform:install Admin::Survey` generated a controller Rails couldn't load. Namespaced names are now refused with a message.
+- Generated stylesheet: checkboxes and radio buttons were stretched to full width with their labels on separate lines, textareas were unstyled, and many steps overflowed narrow screens. The default colours now meet WCAG AA contrast (4.5:1). Apps keep their copy of the stylesheet; generate a new one to get these.
+
+### Changed
+- The default `show` view uses `form_with` (same markup) and no longer needs a spacer element to keep the Next button on the right.
+- The generated form uses Rails validations (`format:`, `length:`) instead of hand-written ones, and keeps its custom check inside its step.
+
+### Deprecated
+- `form.next_step` and `form.previous_step`, which move the form to another step. Use `form.steps[form.current_step_index + 1]` (or `- 1`) for a step's name. They will be removed in 4.0.
+
 ## 3.0.0
 
 ### Added

@@ -7,14 +7,16 @@ module SchoolgirlUniform
     #
     #   wizard_storage :database, expires_in: 7.days
     #
-    # Expired drafts are ignored when read. Delete them periodically with
-    # SchoolgirlUniform::Storage::Database.new.purge_expired.
+    # Expired drafts are ignored when read, but stay in the table until
+    # deleted: run SchoolgirlUniform.purge_expired_drafts regularly.
     class Database
+      DEFAULT_EXPIRES_IN = 1.day
+
       class Draft < ::ActiveRecord::Base
         self.table_name = "schoolgirl_uniform_drafts"
       end
 
-      def initialize(model: Draft, expires_in: 1.day)
+      def initialize(model: Draft, expires_in: DEFAULT_EXPIRES_IN)
         @model = model
         @expires_in = expires_in
       end
@@ -39,6 +41,9 @@ module SchoolgirlUniform
         @model.where(key: key).delete_all
       end
 
+      # Deletes the drafts older than expires_in. Prefer
+      # SchoolgirlUniform.purge_expired_drafts, which uses the longest
+      # expires_in your wizards are configured with.
       def purge_expired
         return 0 unless @expires_in
 

@@ -29,7 +29,9 @@ RSpec.describe "Per-step form DSL" do
   it "runs a step's validations only on that step, combined with their own conditions" do
     klass = Class.new do
       include SchoolgirlUniform::Uniformable
-      def self.name = "ConditionalForm"
+      def self.name
+        "ConditionalForm"
+      end
 
       attr_accessor :strict
 

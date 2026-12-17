@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 module SchoolgirlUniform
-  VERSION = "3.0.0"
+  VERSION = "3.1.0"
 end

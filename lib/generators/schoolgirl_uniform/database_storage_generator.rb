@@ -21,6 +21,18 @@ module SchoolgirlUniform
                            "db/migrate/create_schoolgirl_uniform_drafts.rb"
       end
 
+      def show_cleanup_note
+        return unless behavior == :invoke
+
+        say <<~TEXT
+
+          Expired drafts stay in the table until deleted. Run this daily, from cron or
+          your job scheduler (e.g. Solid Queue: command: "SchoolgirlUniform.purge_expired_drafts"):
+
+            bin/rails schoolgirl_uniform:purge_drafts
+        TEXT
+      end
+
       private
 
       def migration_version

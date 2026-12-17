@@ -17,8 +17,10 @@ module SchoolgirlUniform
         with_redis { |redis| redis.get(redis_key(key)) }
       end
 
+      # expires_in: nil keeps answers until the wizard is finished.
       def write(key, value)
-        with_redis { |redis| redis.set(redis_key(key), value, ex: @expires_in.to_i) }
+        expiry = @expires_in ? { ex: @expires_in.to_i } : {}
+        with_redis { |redis| redis.set(redis_key(key), value, **expiry) }
       end
 
       def delete(key)
