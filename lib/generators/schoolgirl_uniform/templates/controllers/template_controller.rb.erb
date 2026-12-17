@@ -2,7 +2,7 @@ class <%= class_name %>Controller < ApplicationController
   include SchoolgirlUniform::Wizard
 
   def finish
-    # finished_identifier is the @identifier set in <%= class_name %>Form#save!.
+    # finished_identifier is the identifier set in <%= class_name %>Form#save!.
     # It is read from the session, so users only see their own result, e.g.:
     #
     #   @record = User.find_by(id: finished_identifier)

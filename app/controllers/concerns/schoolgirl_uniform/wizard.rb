@@ -75,18 +75,40 @@ module SchoolgirlUniform
       "#{self.class.name.delete_suffix('Controller')}Form".constantize
     end
 
-    # The `identifier` set in the form's #save!: a param string (e.g. "42"),
-    # or a hash or array as set (hashes allow string or symbol keys). It comes
-    # from the session, so a user only ever sees their own result.
+    # The identifier set in the form's #save!: a param string (e.g. "42" for a
+    # record or its id), or a hash or array as set, with records as ids (hashes
+    # allow string or symbol keys). It comes from the session, so a user only
+    # ever sees their own result.
+    #
+    # nil when this user hasn't finished the wizard. Raises IdentifierNotSet
+    # when they have but #save! set no identifier, so a forgotten or misspelt
+    # `self.identifier =` shows up the first time the wizard is finished.
     def finished_identifier
       value = session[wizard_identifier_session_key]
+      return if value.nil?
+
+      if value == false
+        raise SchoolgirlUniform::IdentifierNotSet,
+              "#{wizard_form_class.name}#save! set no identifier, so finished_identifier has nothing to return. " \
+              "Set one in save!, e.g. self.identifier = user"
+      end
+
       value.is_a?(Hash) ? value.with_indifferent_access : value
     end
 
-    # Hashes and arrays are kept as JSON values; anything else becomes its param.
+    # A record or any other single value becomes its param ("42"). A hash or
+    # array keeps its shape, as JSON values, with records as their param.
     def wizard_identifier_value
       identifier = @form.identifier
-      identifier.is_a?(Hash) || identifier.is_a?(Array) ? identifier.as_json : identifier&.to_param
+      identifier.is_a?(Hash) || identifier.is_a?(Array) ? wizard_identifier_json(identifier) : identifier&.to_param
+    end
+
+    def wizard_identifier_json(value)
+      case value
+      when Hash then value.to_h { |key, item| [key.to_s, wizard_identifier_json(item)] }
+      when Array then value.map { |item| wizard_identifier_json(item) }
+      else value.respond_to?(:to_model) ? value.to_param : value.as_json
+      end
     end
 
     # Step names appear in URLs with hyphens: contact_info is /contact-info.
@@ -246,7 +268,9 @@ module SchoolgirlUniform
       return if wizard_json?
 
       session.delete(wizard_token_session_key)
-      session[wizard_identifier_session_key] = wizard_identifier_value
+      # Sessions drop nil values, so false marks "finished, with no identifier".
+      identifier = wizard_identifier_value
+      session[wizard_identifier_session_key] = identifier.nil? ? false : identifier
     end
 
     def wizard_finish_url_options

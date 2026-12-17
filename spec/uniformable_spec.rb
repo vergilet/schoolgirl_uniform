@@ -194,7 +194,7 @@ RSpec.describe SchoolgirlUniform::Uniformable do
 
     it "saves and exposes the identifier" do
       expect(form.save_form!).to be(true)
-      expect(form.identifier).to eq(User.last.id)
+      expect(form.identifier).to eq(User.last)
     end
 
     it "copies record validation errors onto the form" do

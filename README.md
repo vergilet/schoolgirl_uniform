@@ -138,10 +138,10 @@ Titles and descriptions can also be translated: see [Translations](#translations
     user.create_personal_detail!(date_of_birth: date_of_birth, gender: gender)
     user.create_contact_info!(email: email, phone_number: phone_number)
 
-    @identifier = user.id
+    self.identifier = user
   end
   ```
-`save!` is called once every step is valid (each is checked again first), inside a transaction. Read the answers through the form's attributes, and set `@identifier` to what the finish page needs.
+`save!` is called once every step is valid (each is checked again first), inside a transaction. Read the answers through the form's attributes, and set `self.identifier` to what the finish page needs: a record (passed as its id), or a hash of them.
 
 If a record fails, e.g. `create_contact_info!` raises `ActiveRecord::RecordInvalid` because the email is taken, or you add errors to the form inside `save!`, everything is rolled back. The user is taken to the step with that field (here the contact step), with the error shown. API clients get the same step in a `422`. Other exceptions are raised as usual, so bugs reach your error tracker.
 
@@ -209,7 +209,7 @@ class CatgirlsSurveyController < ApplicationController
   end
 end
 ```
-`finished_identifier` is the `@identifier` you set in `save!`. It is read from the session, so users only see their own result.
+`finished_identifier` is the identifier you set in `save!`, as an id (`"42"`). It is read from the session, so users only see their own result. It is nil for someone who opens the finish page without finishing the wizard. If `save!` set no identifier, it raises `SchoolgirlUniform::IdentifierNotSet`, so a forgotten line shows up the first time you finish the wizard. A finish page that doesn't call `finished_identifier` needs no identifier.
 
 The generated finish page links back to `/`. Point it wherever suits your app, such as `link_to 'View your profile', @record`, or skip the page and `redirect_to` the record from `finish`.
 
