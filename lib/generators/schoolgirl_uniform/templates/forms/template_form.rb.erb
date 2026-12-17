@@ -3,6 +3,10 @@ class <%= class_name %>Form
 
   # Each step declares its fields and validations. Only a step's own fields
   # are accepted when it is submitted. Steps are shown in this order.
+  #
+  # Titles and descriptions can be translated in config/locales, e.g.
+  # uk.schoolgirl_uniform.steps.<%= file_name %>_form.first.title; title: is
+  # used when there is no translation.
   step :first, title: 'Credentials' do
     attribute :username, :string
     attribute :password, :string

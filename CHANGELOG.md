@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.0.0
+
+### Added
+- Step titles and descriptions are translatable: `schoolgirl_uniform.steps.<form>.<step>.title` and `.description` in your locale files, with subclassed forms falling back to their parent's keys. They follow the request's locale in the step indicator and the JSON API. `step ... title:, description:` is the default text when there is no translation.
+- `Form.step_title(step)` and `Form.step_description(step)` on the form class.
+
+### Removed (breaking)
+- `steps_details`. A form that defines it now raises an error at boot that says how to move its titles. Use `step :name, title:, description:` or translations instead, and `form.step_title` / `form.step_description` in views.
+- The 1.x compatibility layer, deprecated in 2.0: `SchoolgirlUniform::BaseController`, `Carrier` and `form_carrier`, the `current` and `previous` routes, `params[:identifier]` in `finish`, and the `initialize_form` / `paths` overrides. See "Upgrading to 3.0" in the README.
+
+### Changed
+- A step without a title shows its name humanized ("Contact info"), not as written (`contact_info`).
+
 ## 2.0.0
 
 ### Changed (breaking)

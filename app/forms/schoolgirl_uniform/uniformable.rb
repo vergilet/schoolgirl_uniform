@@ -67,6 +67,8 @@ module SchoolgirlUniform
       #   end
       #
       # Only the attributes declared in a step are accepted when it is submitted.
+      # title: and description: are the texts used when no translation exists
+      # (see step_title).
       def step(step_name, title: nil, description: nil, &block)
         step_name = step_name.to_s
         register_step(step_name)
@@ -92,10 +94,21 @@ module SchoolgirlUniform
         superclass.respond_to?(:defined_steps) ? superclass.defined_steps : []
       end
 
-      # { step: "Title" } or { step: { title: "Title", description: "..." } }.
-      # Defined by `step ... title:, description:`, or override this method.
-      def steps_details
-        defined_steps.to_h { |step| [step.to_sym, _step_details[step] || step] }
+      # A step's title, in the current locale:
+      #
+      #   1. the translation at schoolgirl_uniform.steps.<form>.<step>.title,
+      #      e.g. schoolgirl_uniform.steps.catgirls_survey_form.contact_info.title
+      #      (or under a parent form's key, for subclasses)
+      #   2. the title: given to `step`
+      #   3. the step name, humanized ("Contact info")
+      def step_title(step_name)
+        translate_step(step_name, :title) || step_name.to_s.humanize
+      end
+
+      # Like step_title, from ...<step>.description or the description: given
+      # to `step`. nil when there is none.
+      def step_description(step_name)
+        translate_step(step_name, :description)
       end
 
       # The attributes a step accepts: those declared in its `step` block, or
@@ -106,7 +119,34 @@ module SchoolgirlUniform
         attribute_names - ["step"]
       end
 
+      # steps_details (1.x and 2.0) was removed in 3.0. Fail at boot with
+      # directions instead of silently ignoring it.
+      def singleton_method_added(method_name)
+        super
+        return unless method_name == :steps_details
+
+        raise NotImplementedError,
+              "#{name}.steps_details was removed in schoolgirl_uniform 3.0. Give each step its texts with " \
+              "`step :name, title: \"...\", description: \"...\"`, or translate them under " \
+              "schoolgirl_uniform.steps.#{name ? model_name.i18n_key : '<form>'}.<step>.title and .description. " \
+              "See \"Upgrading to 3.0\" in the README."
+      end
+
       private
+
+      def translate_step(step_name, key)
+        default = _step_details.dig(step_name.to_s, key).to_s
+        keys = step_translation_scopes.map { |scope| :"#{scope}.#{step_name}.#{key}" }
+        return default.presence if keys.empty?
+
+        I18n.t(keys.first, default: [*keys.drop(1), default]).presence
+      end
+
+      # This form's key and its parent forms' keys, nearest first.
+      def step_translation_scopes
+        ancestors.select { |klass| klass.is_a?(Class) && klass.name && klass.include?(SchoolgirlUniform::Uniformable) }
+                 .map { |klass| "schoolgirl_uniform.steps.#{klass.model_name.i18n_key}" }
+      end
 
       def register_step(step_name)
         @defined_steps = [*defined_steps, step_name].uniq.freeze
@@ -203,18 +243,12 @@ module SchoolgirlUniform
       self.class.defined_steps
     end
 
-    def steps_details
-      self.class.steps_details
-    end
-
     def step_title(step_name)
-      detail = step_detail(step_name)
-      (detail.is_a?(Hash) ? detail[:title] || detail["title"] : detail).presence || step_name.to_s
+      self.class.step_title(step_name)
     end
 
     def step_description(step_name)
-      detail = step_detail(step_name)
-      detail[:description] || detail["description"] if detail.is_a?(Hash)
+      self.class.step_description(step_name)
     end
 
     def current_step_index
@@ -226,11 +260,6 @@ module SchoolgirlUniform
     end
 
     private
-
-    def step_detail(step_name)
-      details = steps_details
-      details[step_name.to_sym] || details[step_name.to_s]
-    end
 
     def shift_step(delta)
       idx = current_step_index

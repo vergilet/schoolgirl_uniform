@@ -260,8 +260,8 @@ module SchoolgirlUniform
 
     # Only the current step's attributes are accepted. Arrays and hashes of
     # scalars are allowed for attributes that receive them. Blank values of
-    # sensitive attributes keep the stored value. A `step` param (1.x views
-    # post it) is ignored: the URL decides the step.
+    # sensitive attributes keep the stored value. A `step` param is ignored:
+    # the URL decides the step.
     def submitted_wizard_params
       form_params = params[wizard_param_key]
       form_params = params if form_params.nil? && wizard_json?

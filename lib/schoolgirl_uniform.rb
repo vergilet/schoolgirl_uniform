@@ -4,7 +4,7 @@ require "schoolgirl_uniform/version"
 require "schoolgirl_uniform/engine"
 require "schoolgirl_uniform/storage"
 
-# Classes under app/ (Wizard, BaseController, Uniformable, Carrier) are
+# Classes under app/ (Wizard, Uniformable) are
 # autoloaded by the host application through the engine.
 module SchoolgirlUniform
   class << self
@@ -25,7 +25,7 @@ module SchoolgirlUniform
     end
 
     def deprecator
-      @deprecator ||= ActiveSupport::Deprecation.new("3.0", "SchoolgirlUniform")
+      @deprecator ||= ActiveSupport::Deprecation.new("4.0", "SchoolgirlUniform")
     end
   end
 end
