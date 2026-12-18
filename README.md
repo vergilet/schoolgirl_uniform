@@ -405,7 +405,7 @@ Steps without a title now show their name humanized ("Contact info") instead of 
 1. Change the controller to `class CatgirlsSurveyController < ApplicationController` with `include SchoolgirlUniform::Wizard`, and delete its `initialize_form` and `paths` methods.
 2. Replace its routes with the ones above. The `current` and `previous` routes are gone.
 3. In `show.html.erb`, use `wizard_step_path(@form.current_step)` and `wizard_previous_step_path` instead of `form_carrier`, use `wizard_param_key` for the form name, and remove the hidden `step` field. Remove the `body { ... }` styles, since the page now renders inside your layout. Or delete the view and use the gem's own.
-4. In `finish`, load the record with `finished_identifier` instead of `params[:identifier]`.
+4. In `save!`, end with `finish_with user` (whatever `finish` needs), and in `finish` read it with `finished_result` instead of `params[:identifier]`.
 5. Move the titles from `steps_details`, as above.
 
 <br>
