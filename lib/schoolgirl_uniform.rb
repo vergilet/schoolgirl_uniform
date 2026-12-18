@@ -3,14 +3,18 @@
 require "schoolgirl_uniform/version"
 require "schoolgirl_uniform/engine"
 require "schoolgirl_uniform/storage"
+require "schoolgirl_uniform/result"
 
 # SchoolgirlUniform::Wizard and SchoolgirlUniform::Uniformable live under app/
 # and are autoloaded by the host application through the engine.
 module SchoolgirlUniform
-  # Raised by finished_identifier when the wizard was finished but the form's
-  # #save! set no identifier.
-  class IdentifierNotSet < StandardError
+  # Raised by finished_result when the wizard was finished but the form's
+  # #save! didn't call finish_with.
+  class ResultNotSet < StandardError
   end
+
+  # Its name in 3.2. Deprecated: rescue ResultNotSet.
+  IdentifierNotSet = ResultNotSet
 
   class << self
     # Default storage for every wizard, e.g. in config/initializers/schoolgirl_uniform.rb:

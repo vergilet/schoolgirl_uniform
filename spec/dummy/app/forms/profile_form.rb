@@ -23,6 +23,6 @@ class ProfileForm
 
   def save!
     self.class.last_saved = attributes.except("step")
-    self.identifier = { username: username, kind: "profile" }
+    finish_with username: username, kind: "profile"
   end
 end

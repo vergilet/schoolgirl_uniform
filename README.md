@@ -138,10 +138,10 @@ Titles and descriptions can also be translated: see [Translations](#translations
     user.create_personal_detail!(date_of_birth: date_of_birth, gender: gender)
     user.create_contact_info!(email: email, phone_number: phone_number)
 
-    self.identifier = user
+    finish_with user
   end
   ```
-`save!` is called once every step is valid (each is checked again first), inside a transaction. Read the answers through the form's attributes, and set `self.identifier` to what the finish page needs: a record (passed as its id), or a hash of them.
+`save!` is called once every step is valid (each is checked again first), inside a transaction. Read the answers through the form's attributes, and pass what the finish page needs to `finish_with`: a record, several in a hash (`finish_with user: user, contact_info: contact_info`), or any other value.
 
 If a record fails, e.g. `create_contact_info!` raises `ActiveRecord::RecordInvalid` because the email is taken, or you add errors to the form inside `save!`, everything is rolled back. The user is taken to the step with that field (here the contact step), with the error shown. API clients get the same step in a `422`. Other exceptions are raised as usual, so bugs reach your error tracker.
 
@@ -204,12 +204,14 @@ class CatgirlsSurveyController < ApplicationController
   include SchoolgirlUniform::Wizard
 
   def finish
-    @record = User.find_by(id: finished_identifier)
+    @record = finished_result
     redirect_to action: :show unless @record
   end
 end
 ```
-`finished_identifier` is the identifier you set in `save!`, as an id (`"42"`). It is read from the session, so users only see their own result. It is nil for someone who opens the finish page without finishing the wizard. If `save!` set no identifier, it raises `SchoolgirlUniform::IdentifierNotSet`, so a forgotten line shows up the first time you finish the wizard. A finish page that doesn't call `finished_identifier` needs no identifier.
+`finished_result` is what `save!` passed to `finish_with`: the record itself, loaded again, or a hash with records in it (strings, numbers and booleans come back as they were). It is read from the session, so users only see their own result.
+
+It is nil for someone who opens the finish page without finishing the wizard, or if the record was deleted since. If `save!` didn't call `finish_with`, it raises `SchoolgirlUniform::ResultNotSet`, so a forgotten line shows up the first time you finish the wizard. A finish page that doesn't call `finished_result` needs no `finish_with`.
 
 The generated finish page links back to `/`. Point it wherever suits your app, such as `link_to 'View your profile', @record`, or skip the page and `redirect_to` the record from `finish`.
 
@@ -275,7 +277,7 @@ bin/rails db:migrate
 
 It creates the form, an `ActionController::API` controller at `/api/signup`, its routes, and the table where answers are kept between steps (schedule its cleanup: see [Deleting expired drafts](#deleting-expired-drafts)). No views. (In apps made with `rails new --api`, `--api` is the default.)
 
-`GET /api/signup` returns the current step, the steps with their titles, the fields to show and the answers so far. `POST /api/signup/:step` returns the next step, `422` with errors, or `201` with the `identifier` once saved.
+`GET /api/signup` returns the current step, the steps with their titles, the fields to show and the answers so far. `POST /api/signup/:step` returns the next step, `422` with errors, or `201` with the `result` once saved (records as their ids).
 
 There's no session cookie, so the first response includes a random `token`: the key to this person's answers. Clients send it back in an `X-Wizard-Token` header on every request. Signed-in users can be keyed by their id instead.
 
@@ -368,6 +370,18 @@ wizard_storage MemcachedStore, client: Dalli::Client.new
 
 <br>
 
+## Upgrading to 3.3
+
+The 3.2 way still works until 4.0, with deprecation warnings:
+
+1. In `save!`, replace `self.identifier = user` (or `@identifier = user.id`) with `finish_with user`.
+2. In `finish`, replace `User.find_by(id: finished_identifier)` with `finished_result`: it is the record itself.
+3. API clients: read `result` instead of `identifier` from the last response.
+
+Someone who finished a wizard just before the upgrade, and opens the finish page after it, gets nil from `finished_result` (3.2 kept only an id), so `finish` sends them to the wizard as usual.
+
+<br>
+
 ## Upgrading to 3.0
 
 **From 2.x**, only step titles change. `steps_details` was removed, and a form that still defines it raises an error at boot. Move each title to its step, or to your locale files (see [Translations](#translations)):
@@ -398,7 +412,7 @@ Steps without a title now show their name humanized ("Contact info") instead of 
 
 ## Requirements
 
-Ruby 3.2+ and Rails 7.1+. Active Record is optional: with it, `save!` runs in a transaction, and the `:database` store needs it.
+Ruby 3.2+ and Rails 7.1+ (and Rails' `globalid` gem, which apps with Active Job already have). Active Record is optional: with it, `save!` runs in a transaction, and the `:database` store needs it.
 
 <br>
 

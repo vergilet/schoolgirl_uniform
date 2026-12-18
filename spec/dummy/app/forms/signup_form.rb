@@ -13,6 +13,6 @@ class SignupForm
   end
 
   def save!
-    @identifier = User.create!(email: email, age: age).id
+    finish_with User.create!(email: email, age: age)
   end
 end

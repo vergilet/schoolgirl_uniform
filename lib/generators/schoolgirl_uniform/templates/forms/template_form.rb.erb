@@ -42,8 +42,8 @@ class <%= class_name %>Form
   end
 
   # Called once every step is valid, inside a transaction. Build and save
-  # your records here, and set self.identifier to read them back in the
-  # controller's #finish. If a record fails (e.g. create_contact_info! raises
+  # your records here, and pass what #finish needs to finish_with; the
+  # controller gets it back with finished_result. If a record fails (e.g. create_contact_info! raises
   # because the email is taken), everything is rolled back and the user is
   # taken to the step with that field, with the error shown. For example:
   #
@@ -54,7 +54,7 @@ class <%= class_name %>Form
   #     user.create_contact_info!(email: email, phone_number: phone_number, country: country,
   #                               city: city, address_field_1: address_field_1,
   #                               address_field_2: address_field_2, zip_code: zip_code)
-  #     self.identifier = user
+  #     finish_with user
   #   end
   def save!
   end

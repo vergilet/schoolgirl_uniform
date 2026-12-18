@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rails"
+require "global_id/railtie" # GlobalIDs for records in results, also in apps without Active Job
 
 module SchoolgirlUniform
   class Engine < ::Rails::Engine

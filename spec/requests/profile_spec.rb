@@ -15,7 +15,7 @@ RSpec.describe "Wizard with per-step fields (HTML)" do
 
   before { ProfileForm.last_saved = nil }
 
-  it "shows step descriptions and passes a hash identifier to finish" do
+  it "shows step descriptions and passes a hash result to finish" do
     get "/profile/account"
     expect(last_response.body).to include("How you sign in")
 

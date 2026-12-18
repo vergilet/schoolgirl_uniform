@@ -2,14 +2,15 @@ class <%= class_name %>Controller < ApplicationController
   include SchoolgirlUniform::Wizard
 
   def finish
-    # finished_identifier is the identifier set in <%= class_name %>Form#save!.
-    # It is read from the session, so users only see their own result, e.g.:
+    # finished_result is what <%= class_name %>Form#save! passed to finish_with,
+    # with records loaded again. It is read from the session, so users only
+    # see their own result, e.g.:
     #
-    #   @record = User.find_by(id: finished_identifier)
+    #   @record = finished_result
     #   redirect_to action: :show unless @record
     #
     # Or skip this page and go straight to it:
     #
-    #   redirect_to user_path(finished_identifier)
+    #   redirect_to finished_result
   end
 end

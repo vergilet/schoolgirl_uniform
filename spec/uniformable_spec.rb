@@ -192,9 +192,9 @@ RSpec.describe SchoolgirlUniform::Uniformable do
   describe "#save_form!" do
     let(:form) { SurveyForm.new(step: "contact_info", name: "Ann", age: 20, email: "a@b.c") }
 
-    it "saves and exposes the identifier" do
+    it "saves and exposes what save! finished with" do
       expect(form.save_form!).to be(true)
-      expect(form.identifier).to eq(User.last)
+      expect(form.finished_with).to eq(User.last)
     end
 
     it "copies record validation errors onto the form" do
