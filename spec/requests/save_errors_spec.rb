@@ -76,7 +76,7 @@ RSpec.describe SchoolgirlUniform::Uniformable, "#save_form! errors" do
       def save!
         raise ActiveModel::ValidationError, self if name == "bad"
 
-        @identifier = "ok"
+        finish_with "ok"
       end
     end
 
@@ -84,7 +84,7 @@ RSpec.describe SchoolgirlUniform::Uniformable, "#save_form! errors" do
     allow(good).to receive(:active_record?).and_return(false)
     expect(ActiveRecord::Base).not_to receive(:transaction)
     expect(good.save_form!).to be(true)
-    expect(good.identifier).to eq("ok")
+    expect(good.finished_with).to eq("ok")
 
     bad = form_class.new(name: "bad")
     allow(bad).to receive(:active_record?).and_return(false)

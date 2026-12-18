@@ -28,5 +28,6 @@ Gem::Specification.new do |spec|
 
   spec.add_dependency "actionpack", ">= 7.1", "< 9.0"
   spec.add_dependency "activemodel", ">= 7.1", "< 9.0"
+  spec.add_dependency "globalid", "~> 1.0"
   spec.add_dependency "railties", ">= 7.1", "< 9.0"
 end

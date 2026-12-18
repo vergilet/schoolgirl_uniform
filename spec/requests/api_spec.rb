@@ -45,7 +45,8 @@ RSpec.describe "Wizard JSON API" do
 
       api :post, "/api/profile/interests", { api_profile_form: { tags: %w[ruby] } }
       expect(last_response.status).to eq(201)
-      expect(json).to eq("finished" => true, "identifier" => { "username" => "ann", "kind" => "profile" })
+      expect(json).to eq("finished" => true, "result" => { "username" => "ann", "kind" => "profile" },
+                         "identifier" => { "username" => "ann", "kind" => "profile" })
       expect(ProfileForm.last_saved).to include("username" => "ann", "password" => "secret", "tags" => %w[ruby])
       expect(HashStore.instance.keys).to be_empty
     end

@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.3.0
+
+### Added
+- `finish_with user` in `save!`, and `finished_result` in the controller, which returns what was passed: records come back as records, loaded again (nil if deleted since), hashes and arrays keep their shape, and strings, numbers and booleans are as passed. Records are kept in the session as their GlobalID, so it stays small. A form field can't clash with `finish_with`, as it could with `identifier`.
+- `finished_result` raises `SchoolgirlUniform::ResultNotSet` when the wizard was finished but `save!` didn't call `finish_with`, or passed it nil (e.g. a record that wasn't saved).
+- API clients get `result` once the last step is saved, with records as their ids.
+
+### Fixed
+- `self.identifier = user` passed the record's `to_param`, so for models whose `to_param` is a slug (e.g. FriendlyId), `finish` found nothing and sent the user back to the first step. Records are passed by their primary key now, and `finish_with` uses their GlobalID.
+
+### Changed
+- Depends on the `globalid` gem (part of Rails; apps with Active Job already have it). The gem sets it up itself in apps without Active Job.
+
+### Deprecated, to be removed in 4.0
+- `self.identifier =` and `@identifier =` in `save!`: call `finish_with`.
+- `finished_identifier`: use `finished_result`, which gives records rather than ids.
+- The `identifier` key of the API's last response (still sent, as in 3.2): read `result`.
+- `SchoolgirlUniform::IdentifierNotSet`, now an alias of `ResultNotSet`.
+
+For wizards finished with 3.2 before the upgrade, `finished_identifier` still returns the id; `finished_result` returns nil (it can't tell an id's model), so `finish` sends the user to the wizard instead of failing on a string.
+
 ## 3.2.0
 
 ### Added

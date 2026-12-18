@@ -75,40 +75,46 @@ module SchoolgirlUniform
       "#{self.class.name.delete_suffix('Controller')}Form".constantize
     end
 
-    # The identifier set in the form's #save!: a param string (e.g. "42" for a
-    # record or its id), or a hash or array as set, with records as ids (hashes
-    # allow string or symbol keys). It comes from the session, so a user only
-    # ever sees their own result.
+    # What the form's #save! passed to finish_with: records are loaded again
+    # (nil if deleted since), hashes and arrays keep their shape (hashes take
+    # string or symbol keys), and strings, numbers and booleans are as passed.
+    # It comes from the session, so a user only ever sees their own result.
     #
-    # nil when this user hasn't finished the wizard. Raises IdentifierNotSet
-    # when they have but #save! set no identifier, so a forgotten or misspelt
-    # `self.identifier =` shows up the first time the wizard is finished.
-    def finished_identifier
-      value = session[wizard_identifier_session_key]
-      return if value.nil?
+    # nil when this user hasn't finished the wizard (or finished it with 3.2,
+    # which kept only an id, of a model it can't tell). Raises ResultNotSet
+    # when they have, but #save! didn't call finish_with (or passed nil, such
+    # as a record that wasn't saved), so a forgotten line shows up at once.
+    def finished_result
+      return @finished_result if defined?(@finished_result)
 
-      if value == false
-        raise SchoolgirlUniform::IdentifierNotSet,
-              "#{wizard_form_class.name}#save! set no identifier, so finished_identifier has nothing to return. " \
-              "Set one in save!, e.g. self.identifier = user"
-      end
+      stored = session[wizard_result_session_key]
+      @finished_result = stored && SchoolgirlUniform::Result.load(wizard_stored_result(stored))
+    end
+
+    # Deprecated: use finished_result, which gives records rather than ids.
+    def finished_identifier
+      SchoolgirlUniform.deprecator.warn(
+        "finished_identifier is deprecated and will be removed in 4.0. Use finished_result, which returns " \
+        "what save! passed to finish_with (records themselves, rather than their ids)."
+      )
+      stored = session[wizard_result_session_key]
+      stored.nil? ? wizard_legacy_identifier : SchoolgirlUniform::Result.identifier(wizard_stored_result(stored))
+    end
+
+    def wizard_stored_result(stored)
+      return stored["value"] if stored.key?("value")
+
+      raise SchoolgirlUniform::ResultNotSet,
+            "#{wizard_form_class.name}#save! didn't call finish_with, or passed it nil (e.g. a record that " \
+            "wasn't saved), so there is no result to return. Call it in save!, e.g. finish_with user"
+    end
+
+    # A wizard finished with 3.2, before the upgrade, kept its identifier here.
+    def wizard_legacy_identifier
+      value = session[wizard_identifier_session_key]
+      raise SchoolgirlUniform::ResultNotSet, "#{wizard_form_class.name}#save! set no identifier" if value == false
 
       value.is_a?(Hash) ? value.with_indifferent_access : value
-    end
-
-    # A record or any other single value becomes its param ("42"). A hash or
-    # array keeps its shape, as JSON values, with records as their param.
-    def wizard_identifier_value
-      identifier = @form.identifier
-      identifier.is_a?(Hash) || identifier.is_a?(Array) ? wizard_identifier_json(identifier) : identifier&.to_param
-    end
-
-    def wizard_identifier_json(value)
-      case value
-      when Hash then value.to_h { |key, item| [key.to_s, wizard_identifier_json(item)] }
-      when Array then value.map { |item| wizard_identifier_json(item) }
-      else value.respond_to?(:to_model) ? value.to_param : value.as_json
-      end
     end
 
     # Step names appear in URLs with hyphens: contact_info is /contact-info.
@@ -197,8 +203,9 @@ module SchoolgirlUniform
       # may have been changed since, so their validations must still hold.
       return render_invalid_wizard_step unless @form.all_steps_valid? && @form.save_form!
 
-      finish_wizard
-      return render(json: { finished: true, identifier: wizard_identifier_value }, status: :created) if wizard_json?
+      result = @form.finished_with
+      finish_wizard(result)
+      return render(json: wizard_json_finished(result), status: :created) if wizard_json?
 
       redirect_to wizard_finish_url_options, status: :see_other
     end
@@ -263,14 +270,23 @@ module SchoolgirlUniform
       end
     end
 
-    def finish_wizard
+    def finish_wizard(result)
       wizard_store.delete(wizard_storage_key)
       return if wizard_json?
 
       session.delete(wizard_token_session_key)
-      # Sessions drop nil values, so false marks "finished, with no identifier".
-      identifier = wizard_identifier_value
-      session[wizard_identifier_session_key] = identifier.nil? ? false : identifier
+      session.delete(wizard_identifier_session_key)
+      dumped = SchoolgirlUniform::Result.dump(result)
+      # Sessions drop nil values, so finishing without a result is kept as {}.
+      session[wizard_result_session_key] = dumped.nil? ? {} : { "value" => dumped }
+    end
+
+    # What API clients get once the last step is saved: the result, with
+    # records as their ids. `identifier` (as in 3.2) is deprecated.
+    def wizard_json_finished(result)
+      { finished: true,
+        result: SchoolgirlUniform::Result.for_json(result),
+        identifier: SchoolgirlUniform::Result.identifier(SchoolgirlUniform::Result.dump(result)) }
     end
 
     def wizard_finish_url_options
@@ -318,6 +334,11 @@ module SchoolgirlUniform
       wizard_param_key
     end
 
+    def wizard_result_session_key
+      "#{wizard_session_key}_result"
+    end
+
+    # Where 3.2 kept the identifier.
     def wizard_identifier_session_key
       "#{wizard_session_key}_identifier"
     end

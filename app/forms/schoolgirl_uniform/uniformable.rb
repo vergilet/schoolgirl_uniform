@@ -166,11 +166,29 @@ module SchoolgirlUniform
       end
     end
 
-    # Set in #save! to pass a result to the finish page, where the controller
-    # reads it with finished_identifier:
+    # Call in #save! with what the finish page needs. The controller gets it
+    # back with finished_result, records loaded again:
     #
-    #   self.identifier = user                     # passed as its id
-    #   self.identifier = { user: user, plan: 3 }  # records in it as ids too
+    #   finish_with user
+    #   finish_with user: user, plan: plan
+    def finish_with(result)
+      @finished_with = result
+    end
+
+    # What #save! passed to finish_with. Falls back, deprecated, to an
+    # identifier set as in 3.2 (self.identifier = or @identifier =).
+    def finished_with
+      return @finished_with if defined?(@finished_with)
+      return unless instance_variable_defined?(:@identifier)
+
+      SchoolgirlUniform.deprecator.warn(
+        "Setting identifier in #{self.class.name}#save! is deprecated and will be removed in 4.0. " \
+        "Call finish_with instead (e.g. finish_with user), and read it in the controller with finished_result."
+      )
+      @identifier
+    end
+
+    # Deprecated: call finish_with in #save!.
     attr_accessor :identifier
 
     def save!
